@@ -73,6 +73,7 @@ final class OsUpdates
         'memcached' => ['Memcached', 'memcached', '/^memcached$/'],
         'fail2ban' => ['Fail2ban', 'fail2ban', '/^fail2ban$/'],
         'nodejs' => ['Node.js', 'nodejs', '/^nodejs$/'],
+        'ffmpeg' => ['FFmpeg', 'ffmpeg', '/^(ffmpeg|libav(codec|device|filter|format|util)[0-9]+|libsw(scale|resample)[0-9]+|libpostproc[0-9]+)$/'],
     ];
 
     public static function software(array $pk): array

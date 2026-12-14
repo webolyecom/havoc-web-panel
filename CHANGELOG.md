@@ -2,6 +2,10 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.12.7] – 2026-12-14
+### Added
+- **FFmpeg add-on** (Add-ons → FFmpeg): one-click install / uninstall of FFmpeg and ffprobe from the Debian packages, in the background with a live log. The page shows the version, the program paths, the CPU cores and which common encoders are available (H.264, H.265, VP9, AV1, AAC, MP3, Opus, WebP, JPEG, PNG, GIF), and explains how to use it: websites cannot run it during a web request (exec and friends stay disabled in every site's PHP), so it runs from a cron job or an application, with copy-ready examples (thumbnail, web-friendly MP4, ffprobe) that use low priority and a thread limit. Listed in System updates → Software and in the menu.
+
 ## [0.12.6] – 2026-12-08
 ### Added
 - **PHP manager** (Configuration → PHP versions): every PHP version since 7.0, up to **PHP 8.6** (released 19 Nov 2026), in one table with its support status and security-fix end date, whether it is installed, can be installed from the package sources or has no packages for this system, the sites using it and what else runs on it (panel, `php` command, phpMyAdmin). Install, remove, and two new actions:

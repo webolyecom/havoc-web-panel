@@ -57,6 +57,7 @@ $navGroups = [
         ['/addons/memcached', 'Memcached', 'stack', 'admin', false, [], [], 'memcached'],
         ['/addons/nodejs', 'Node.js', 'hexagon', 'admin', false, [], [], 'nodejs'],
         ['/addons/postgresql', 'PostgreSQL', 'db', 'admin', false, [], [], 'postgresql'],
+        ['/addons/ffmpeg', 'FFmpeg', 'film', 'admin', false, [], [], 'ffmpeg'],
     ]],
     ['panel', 'nav.g_panel', [
         ['/transfers', 'nav.transfers', 'transfer', 'admin'],
@@ -75,6 +76,7 @@ $navInstalled = static function (string $what): bool {
         'fail2ban' => is_file('/usr/bin/fail2ban-server'),
         'nodejs' => is_file('/usr/bin/node'),
         'postgresql' => (bool)glob('/usr/lib/postgresql/*/bin/postgres'),
+        'ffmpeg' => is_file('/usr/bin/ffmpeg'),
         default => true,
     };
 };
@@ -110,6 +112,7 @@ $navIcon = static function (string $name): string {
         'search' => 'M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12Zm4.5-1.5L17 17',
         'ban' => 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM5 5l10 10',
         'hexagon' => 'M10 2.5 16.5 6.25v7.5L10 17.5l-6.5-3.75v-7.5zM8 8v4M8 10h4M12 8v4',
+        'film' => 'M3.5 4.5h13v11h-13zM6.5 4.5v11M13.5 4.5v11M3.5 8h3M3.5 12h3M13.5 8h3M13.5 12h3',
         'transfer' => 'M3.5 7h11l-3-3M16.5 13h-11l3 3',
         'bell' => 'M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3',
         'stack' => 'M10 3 3 6.5 10 10l7-3.5zM3 10l7 3.5 7-3.5M3 13.5 10 17l7-3.5',
