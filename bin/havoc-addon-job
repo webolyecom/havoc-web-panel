@@ -1,10 +1,11 @@
 #!/bin/bash
-# Installs, changes or removes the optional add-ons Memcached, Fail2ban, Node.js and PostgreSQL.
+# Installs, changes or removes the optional add-ons Memcached, Fail2ban, Node.js, PostgreSQL and FFmpeg.
 # Started by `havocctl addon.*` through systemd-run (unit havoc-addon-<name>), so the output goes to the journal.
 #   havoc-addon-job memcached install|remove|purge
 #   havoc-addon-job fail2ban  install|remove|purge
 #   havoc-addon-job nodejs    install <major> [global packages...] | remove | purge | globals [packages...]
 #   havoc-addon-job postgresql install|remove|purge   (purge also deletes every database)
+#   havoc-addon-job ffmpeg    install|remove|purge
 set -euo pipefail
 umask 022
 export DEBIAN_FRONTEND=noninteractive
@@ -159,5 +160,17 @@ postgresql:remove|postgresql:purge)
     echo "PostgreSQL was removed; the databases were kept in /var/lib/postgresql."
   fi
   ;;
-*) echo "usage: havoc-addon-job memcached|fail2ban|nodejs|postgresql install|remove|purge ..."; exit 2 ;;
+ffmpeg:install)
+  echo "Installing FFmpeg..."
+  "${APT[@]}" update >/dev/null || true
+  "${APT[@]}" install ffmpeg
+  [ -x /usr/bin/ffmpeg ] || { echo "FFmpeg was not installed."; exit 1; }
+  echo "FFmpeg $(/usr/bin/ffmpeg -hide_banner -version | head -1 | awk '{print $3}') is installed: /usr/bin/ffmpeg, /usr/bin/ffprobe."
+  ;;
+ffmpeg:remove|ffmpeg:purge)
+  # only the program; the shared libraries it pulled in stay (other software may use them, "apt autoremove" cleans them)
+  if [ "$op" = purge ]; then "${APT[@]}" purge ffmpeg; else "${APT[@]}" remove ffmpeg; fi
+  echo "FFmpeg was removed."
+  ;;
+*) echo "usage: havoc-addon-job memcached|fail2ban|nodejs|postgresql|ffmpeg install|remove|purge ..."; exit 2 ;;
 esac

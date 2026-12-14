@@ -4,13 +4,13 @@ declare(strict_types=1);
 namespace Havoc\Ctl;
 
 /**
- * Optional add-ons installed on demand: Memcached, Fail2ban, Node.js and PostgreSQL (Redis and Meilisearch live in
- * Stack). Installing and removing runs in the background (bin/havoc-addon-job through systemd-run); settings are
+ * Optional add-ons installed on demand: Memcached, Fail2ban, Node.js, PostgreSQL and FFmpeg (Redis and Meilisearch
+ * live in Stack). Installing and removing runs in the background (bin/havoc-addon-job through systemd-run); settings are
  * applied here.
  */
 final class Addons
 {
-    public const NAMES = ['memcached', 'fail2ban', 'nodejs', 'postgresql'];
+    public const NAMES = ['memcached', 'fail2ban', 'nodejs', 'postgresql', 'ffmpeg'];
     public const NODE_MAJORS = ['22', '24', '26'];
     public const NODE_GLOBALS = ['pm2', 'yarn', 'pnpm'];
     private const JOB = '/opt/havoc/bin/havoc-addon-job';
@@ -54,6 +54,7 @@ final class Addons
             'fail2ban'   => self::f2bStatus(),
             'nodejs'     => self::nodeStatus(),
             'postgresql' => self::pgStatus(),
+            'ffmpeg'     => self::ffmpegStatus(),
         };
     }
 
@@ -63,13 +64,16 @@ final class Addons
         $out = [];
         foreach (['redis' => ['redis-server', 'redis-server', 'havoc-redis-job'], 'meilisearch' => [null, 'meilisearch', 'havoc-meili-install'],
                   'memcached' => ['memcached', 'memcached', 'havoc-addon-memcached'], 'fail2ban' => ['fail2ban', 'fail2ban', 'havoc-addon-fail2ban'],
-                  'nodejs' => ['nodejs', null, 'havoc-addon-nodejs']] as $k => [$pkg, $svc, $unit]) {
+                  'nodejs' => ['nodejs', null, 'havoc-addon-nodejs'], 'ffmpeg' => ['ffmpeg', null, 'havoc-addon-ffmpeg']] as $k => [$pkg, $svc, $unit]) {
             $installed = $pkg ? self::pkgInstalled($pkg) : (is_file('/usr/local/bin/meilisearch') && is_file('/etc/systemd/system/meilisearch.service'));
             [$job] = Stack::job($unit);
             $active = $svc && $installed ? Stack::state($svc)['active'] : '';
             $version = '';
             if ($k === 'nodejs' && $installed) {
                 $version = ltrim(trim(Sys::run(['node', '-v'], null, 10)[1]), 'v');
+            }
+            if ($k === 'ffmpeg' && $installed) {
+                $version = self::ffmpegVersion();
             }
             $out[$k] = ['installed' => $installed, 'active' => $active, 'busy' => in_array($job, ['active', 'activating'], true), 'failed' => $job === 'failed', 'version' => $version];
         }
@@ -619,5 +623,42 @@ final class Addons
             }
         }
         return ['name' => $n, 'role_kept' => $roleKept];
+    }
+
+    // ---- FFmpeg --------------------------------------------------------------------------------------------------
+    // The Debian package (/usr/bin/ffmpeg, /usr/bin/ffprobe). Not a service: nothing to start. Websites cannot call it
+    // from a web request (exec, proc_open and friends are disabled in their PHP); cron jobs and applications can.
+
+    private const FFMPEG = '/usr/bin/ffmpeg';
+    /** Encoders worth knowing about on a hosting server: name in `ffmpeg -encoders` => label. */
+    private const FFMPEG_ENCODERS = [
+        'libx264' => 'H.264', 'libx265' => 'H.265 / HEVC', 'libvpx-vp9' => 'VP9', 'libsvtav1' => 'AV1 (SVT-AV1)', 'libaom-av1' => 'AV1 (libaom)',
+        'aac' => 'AAC', 'libmp3lame' => 'MP3', 'libopus' => 'Opus', 'libwebp' => 'WebP', 'mjpeg' => 'JPEG', 'png' => 'PNG', 'gif' => 'GIF',
+    ];
+
+    private static function ffmpegVersion(): string
+    {
+        if (!is_file(self::FFMPEG)) {
+            return '';
+        }
+        $v = (string)Sys::run([self::FFMPEG, '-hide_banner', '-version'], null, 20)[1];
+        return preg_match('/^ffmpeg version (\S+)/', $v, $m) ? $m[1] : '';
+    }
+
+    private static function ffmpegStatus(): array
+    {
+        $installed = self::pkgInstalled('ffmpeg');
+        $out = ['installed' => $installed, 'version' => '', 'path' => self::FFMPEG, 'ffprobe' => is_file('/usr/bin/ffprobe'),
+            'encoders' => [], 'cpus' => (int)trim((string)Sys::run(['nproc'], null, 5)[1]) ?: 1];
+        if (!$installed || !is_file(self::FFMPEG)) {
+            return $out;
+        }
+        $out['version'] = self::ffmpegVersion();
+        $enc = (string)Sys::run([self::FFMPEG, '-hide_banner', '-encoders'], null, 20)[1];
+        foreach (self::FFMPEG_ENCODERS as $name => $label) {     // lines look like " V....D libx264   libx264 H.264 ..."
+            $out['encoders'][] = ['name' => $name, 'label' => $label,
+                'ok' => (bool)preg_match('/^\s*[VAS][A-Z.]{5}\s+' . preg_quote($name, '/') . '\s/m', $enc)];
+        }
+        return $out;
     }
 }

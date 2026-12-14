@@ -6,13 +6,13 @@ namespace Havoc\Controllers;
 use Havoc\Core\{Audit, Ctl, Response};
 
 /**
- * Admin-only: optional server add-ons (Redis, Meilisearch, Memcached, Fail2ban, Node.js, PostgreSQL): overview, one page per
+ * Admin-only: optional server add-ons (Redis, Meilisearch, Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg): overview, one page per
  * add-on, install / uninstall in the background and their settings. Redis and Meilisearch settings stay in
  * StackController; everything is a shared, server-wide service.
  */
 final class AddonController extends Controller
 {
-    public const ADDONS = ['redis', 'meilisearch', 'memcached', 'fail2ban', 'nodejs', 'postgresql'];
+    public const ADDONS = ['redis', 'meilisearch', 'memcached', 'fail2ban', 'nodejs', 'postgresql', 'ffmpeg'];
     private const SERVICES = ['redis' => 'redis-server', 'meilisearch' => 'meilisearch', 'memcached' => 'memcached', 'fail2ban' => 'fail2ban', 'postgresql' => 'postgresql'];
     public const POLICIES = ['noeviction', 'allkeys-lru', 'allkeys-lfu', 'volatile-lru', 'volatile-lfu', 'allkeys-random', 'volatile-random', 'volatile-ttl'];
 
