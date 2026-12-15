@@ -123,6 +123,32 @@ final class TransferService
         return $id;
     }
 
+    /**
+     * Custom Nginx rules of a transferred site. Rules a hosting user could have written (directive whitelist) are activated
+     * right away. Anything else (an admin wrote them on the old server: gzip tuning, proxy_pass, root, ...) runs as www-data,
+     * which can read every account's files, so it is never activated unseen: it waits on the site's Nginx rules page until an
+     * admin here approves it with one click (and nginx -t accepts it).
+     */
+    private static function importRules(array $d, string $rules, array $map, string $from, array &$result): bool
+    {
+        $rules = trim(strtr(str_replace("\r\n", "\n", $rules), $map));
+        if ($rules === '') {
+            return false;
+        }
+        $reason = '';
+        try {
+            \Havoc\Ctl\NginxCustom::validateUser($rules);
+            DomainService::update(self::SYSTEM, DB::one('SELECT * FROM domains WHERE id = ?', [$d['id']]), ['nginx_custom' => $rules, 'nginx_custom_trusted' => 0]);
+            return true;
+        } catch (\Throwable $e) {
+            $reason = mb_substr($e->getMessage(), 0, 160);
+        }
+        DB::update('domains', (int)$d['id'], ['nginx_custom_pending' => $rules, 'nginx_custom_pending_from' => mb_substr($from, 0, 120)]);
+        $result['warnings'][] = t('transfer.w_rules_pending', ['e' => $reason]);
+        $result['rules_pending'] = (int)$d['id'];
+        return false;
+    }
+
     /** CLI: builds the export package (root helper) and the manifest the destination needs. */
     public static function runExport(string $id): void
     {
@@ -140,14 +166,15 @@ final class TransferService
             $r = Ctl::call('transfer.export', ['id' => $id, 'account' => 'hv' . $d['user_id'], 'domain' => $d['name'], 'dbs' => $o['dbs'] ?? [],
                 'ssl' => !empty($o['ssl']) && $d['ssl_mode'] !== 'none', 'ssl_mode' => $d['ssl_mode'], 'meili' => $search['prefix'] ?? null], 7200);
             $settings = array_intersect_key($d, array_flip(['php_version', 'php_extensions', 'opcache_enabled', 'opcache_memory', 'force_https', 'hsts', 'waf',
-                'logs_enabled', 'php_ini', 'php_ini_admin', 'nginx_custom', 'ssl_mode']));
+                'logs_enabled', 'php_ini', 'php_ini_admin', 'nginx_custom', 'nginx_custom_trusted', 'ssl_mode']));
             $parent = $d['parent_id'] ? DB::one('SELECT name FROM domains WHERE id = ?', [$d['parent_id']]) : null;
             $manifest = ['format' => 1, 'domain' => $d['name'], 'type' => $d['type'], 'parent' => $parent['name'] ?? null,
                 'home' => "/home/hv{$d['user_id']}/domains/{$d['name']}", 'settings' => $settings,
                 'owner' => ['username' => $d['username'], 'email' => $d['email'], 'password' => $d['pw']],
                 'aliases' => array_column(DB::all("SELECT name FROM domains WHERE parent_id = ? AND type = 'alias'", [$d['id']]), 'name'),
                 'redirects' => DB::all('SELECT source, target, code FROM redirects WHERE domain_id = ?', [$d['id']]),
-                'cron' => DB::all('SELECT label, schedule, command, enabled, log_output FROM cron_jobs WHERE domain_id = ?', [$d['id']]),
+                'cron' => DB::all('SELECT label, schedule, command, enabled, log_output, run_in_home FROM cron_jobs WHERE domain_id = ?', [$d['id']]),
+                'webserver' => WebServerService::active(),
                 'databases' => array_map(static fn($n) => ['name' => $n, 'hash' => $r['db_users'][$n] ?? null,
                     'site' => (bool)DB::one('SELECT id FROM db_instances WHERE name = ? AND domain_id = ?', [$n, $d['id']])], $o['dbs'] ?? []),
                 'search' => $search['prefix'] ?? null,
@@ -419,8 +446,8 @@ final class TransferService
             DB::q('UPDATE transfer_items SET new_domain_id = ? WHERE id = ?', [$d['id'], $id]);
             $s = $m['settings'];
             $fields = ['php_extensions' => $s['php_extensions'], 'opcache_enabled' => (int)$s['opcache_enabled'], 'opcache_memory' => (int)$s['opcache_memory'],
-                'hsts' => (int)$s['hsts'], 'waf' => (int)$s['waf'], 'logs_enabled' => (int)$s['logs_enabled'], 'php_ini' => $s['php_ini'],
-                'nginx_custom' => $s['nginx_custom'], 'nginx_custom_trusted' => 0];
+                'hsts' => (int)$s['hsts'], 'waf' => (int)$s['waf'], 'logs_enabled' => (int)$s['logs_enabled'], 'php_ini' => $s['php_ini']];
+            // the custom Nginx rules follow in step 7b, once the old paths can be mapped to this server's
             // admin-only php.ini lines can lift an account's limits: never taken over from another server unseen
             if (trim((string)($s['php_ini_admin'] ?? '')) !== '') {
                 $result['warnings'][] = t('transfer.w_php_admin', ['lines' => mb_substr(trim((string)$s['php_ini_admin']), 0, 300)]);
@@ -429,14 +456,13 @@ final class TransferService
                 DomainService::update(self::SYSTEM, DB::one('SELECT * FROM domains WHERE id = ?', [$d['id']]), $fields);
             } catch (\Throwable $e) {
                 // e.g. custom Nginx rules this server rejects: keep the site, report it
-                DomainService::update(self::SYSTEM, DB::one('SELECT * FROM domains WHERE id = ?', [$d['id']]), array_diff_key($fields, ['nginx_custom' => 1]));
                 $result['warnings'][] = t('transfer.w_settings', ['e' => mb_substr($e->getMessage(), 0, 160)]);
             }
             self::progress($id, 'site', 65, t('transfer.l_site', ['php' => $php]));
 
             // 5. files
             $acct = 'hv' . $owner['id'];
-            Ctl::call('transfer.import_files', ['id' => $exportId, 'account' => $acct, 'domain' => $m['domain']], 7200);
+            $files = Ctl::call('transfer.import_files', ['id' => $exportId, 'account' => $acct, 'domain' => $m['domain']], 7200);
             self::progress($id, 'files', 75, t('transfer.l_files'));
 
             // 6. databases (renamed to this account's prefix: hv<old>_x -> hv<new>_x)
@@ -487,6 +513,19 @@ final class TransferService
                 }
             }
 
+            // 7b. custom Nginx rules, with the old paths mapped to this server's
+            if (self::importRules($d, (string)($s['nginx_custom'] ?? ''), $map, (string)($m['source']['host'] ?? ''), $result)) {
+                self::progress($id, 'config', 90, t('transfer.l_rules'));
+            }
+            $here = WebServerService::active();
+            if ($here === 'nginx' && (int)($files['htaccess_rules'] ?? 0) > 0) {
+                // .htaccess came along, but Nginx does not read it
+                $result['warnings'][] = t('transfer.w_htaccess', ['n' => (int)$files['htaccess_rules']]);
+            }
+            if ($here !== 'nginx' && trim((string)($s['nginx_custom'] ?? '')) !== '') {
+                $result['warnings'][] = t('transfer.w_nginx_inactive', ['server' => WebServerService::NAMES[$here]]);
+            }
+
             // 8. aliases, redirects, cron
             foreach ($m['aliases'] as $a) {
                 try {
@@ -508,7 +547,7 @@ final class TransferService
             }
             foreach ($m['cron'] as $c) {
                 DB::insert('cron_jobs', ['user_id' => $owner['id'], 'domain_id' => $d['id'], 'label' => mb_substr((string)$c['label'], 0, 80),
-                    'schedule' => (string)$c['schedule'], 'command' => strtr((string)$c['command'], $map), 'enabled' => (int)$c['enabled'], 'log_output' => (int)$c['log_output']]);
+                    'schedule' => (string)$c['schedule'], 'command' => strtr((string)$c['command'], $map), 'enabled' => (int)$c['enabled'], 'log_output' => (int)$c['log_output'], 'run_in_home' => (int)($c['run_in_home'] ?? 0)]);
             }
             if ($m['cron']) {
                 try {

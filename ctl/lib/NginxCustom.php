@@ -16,7 +16,8 @@ final class NginxCustom
     private const MAX = 32768;
     private const SIMPLE = ['rewrite', 'return', 'try_files', 'add_header', 'expires', 'allow', 'deny', 'index', 'error_page', 'autoindex',
         'charset', 'default_type', 'set', 'break', 'internal', 'etag', 'if_modified_since', 'add_trailer', 'rewrite_log',
-        'limit_rate', 'limit_rate_after', 'gzip', 'gzip_types', 'gzip_vary', 'absolute_redirect', 'port_in_redirect',
+        'limit_rate', 'limit_rate_after', 'gzip', 'gzip_types', 'gzip_vary', 'gzip_comp_level', 'gzip_min_length', 'gzip_proxied',
+        'gzip_disable', 'gzip_http_version', 'absolute_redirect', 'port_in_redirect',
         'server_name_in_redirect', 'merge_slashes', 'client_max_body_size', 'log_not_found', 'access_log',
         'sub_filter', 'sub_filter_once', 'sub_filter_types'];
     private const BLOCKS = ['location', 'if', 'limit_except'];

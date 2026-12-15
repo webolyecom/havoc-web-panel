@@ -122,6 +122,16 @@
     const old = b.textContent; b.textContent = '✓'; setTimeout(() => { b.textContent = old; }, 1500);
   }));
   document.querySelectorAll('[data-select-all]').forEach((f) => f.addEventListener('focus', () => f.select()));
+  // transfer key: ticking a site switches to "selected sites", choosing "all sites" clears the ticks
+  document.querySelectorAll('[data-scope-site]').forEach((c) => c.addEventListener('change', () => {
+    const form = c.form;
+    const some = form.querySelector('[data-scope-some]');
+    const all = form.querySelector('[data-scope-all]');
+    if (form.querySelector('[data-scope-site]:checked')) { if (some) some.checked = true; } else if (all) { all.checked = true; }
+  }));
+  document.querySelectorAll('[data-scope-all]').forEach((r) => r.addEventListener('change', () => {
+    if (r.checked) r.form.querySelectorAll('[data-scope-site]').forEach((c) => { c.checked = false; });
+  }));
   // selects that save on change (database -> site)
   document.querySelectorAll('select[data-autosubmit]').forEach((sel) => sel.addEventListener('change', () => sel.form?.requestSubmit()));
   // show / hide a secret field

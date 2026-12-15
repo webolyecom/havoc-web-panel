@@ -17,12 +17,14 @@ $status = [
         'failed' => [t('app.st_failed'), 'badge-err'],
         default => [t('dsec.d_wordpress'), ''],
     },
+    'cron' => [$counts['cron'] ? t('dsec.n_cron', ['n' => $counts['cron']]) : t('dsec.none'), ''],
     'php' => ['PHP ' . $d['php_version'] . ' · OPcache ' . $on((bool)$d['opcache_enabled']), ''],
     'php-ini' => [$counts['ini'] ? t('dsec.n_changed', ['n' => $counts['ini']]) : t('dsec.defaults'), ''],
     'ssl' => $https ? [$d['ssl_mode'] === 'letsencrypt' ? "Let's Encrypt" : ucfirst($d['ssl_mode']), 'badge-ok']
         : [$sslTxt !== '' ? $sslTxt : t('dsec.no_cert'), 'badge-warn'],
     'security' => [$flags ? implode(' · ', $flags) : t('dsec.d_security'), ''],
-    'nginx' => [$counts['rules'] ? t('dsec.n_rules', ['n' => $counts['rules']]) : t('dsec.none'), ''],
+    'nginx' => trim((string)($d['nginx_custom_pending'] ?? '')) !== '' ? [t('dsec.rules_pending'), 'badge-warn']
+        : [$counts['rules'] ? t('dsec.n_rules', ['n' => $counts['rules']]) : t('dsec.none'), ''],
     'aliases' => [$counts['aliases'] ? t('dsec.n_aliases', ['n' => $counts['aliases']]) : t('dsec.none'), ''],
     'redirects' => [$counts['redirects'] ? t('dsec.n_redirects', ['n' => $counts['redirects']]) : t('dsec.none'), ''],
     'databases' => [$counts['dbs'] ? t('dsec.n_dbs', ['n' => $counts['dbs']]) : t('dsec.none'), ''],

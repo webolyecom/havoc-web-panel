@@ -230,7 +230,24 @@ final class Transfer
             throw new \RuntimeException('Unpacking the files failed: ' . mb_substr($e, 0, 300));
         }
         [, $o] = Sys::run(['du', '-sb', '--', "/home/$acct/domains/$dom"], null, 300);
-        return ['size' => (int)$o];
+        return ['size' => (int)$o, 'htaccess_rules' => self::htaccessRules($acct, "$root/.htaccess")];
+    }
+
+    /**
+     * Rewrite/redirect lines in a site's .htaccess that are not WordPress's own block (Nginx's default location already does
+     * what that block does). Read as the account: a symlinked .htaccess cannot make root read anything.
+     */
+    private static function htaccessRules(string $acct, string $file): int
+    {
+        if (!is_file($file)) {
+            return 0;
+        }
+        [$c, $txt] = Sys::run([...Sys::asUser($acct), 'head', '-c', '262144', '--', $file], null, 30);
+        if ($c !== 0) {
+            return 0;
+        }
+        $txt = (string)preg_replace('/^#\s*BEGIN WordPress\b.*?^#\s*END WordPress\b/ms', '', $txt);
+        return (int)preg_match_all('/^\s*(RewriteRule|Redirect|RedirectMatch|RedirectPermanent)\s/mi', $txt);
     }
 
     public static function importDb(array $a): array

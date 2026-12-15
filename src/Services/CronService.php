@@ -16,11 +16,28 @@ final class CronService
         '0 3 * * 0' => 'cron.p_weekly', '0 3 1 * *' => 'cron.p_monthly',
     ];
 
+    /** Jobs visible to $actor, optionally only those of one site, with owner and site name. */
+    public static function jobs(array $actor, ?int $domainId = null): array
+    {
+        $ids = \Havoc\Core\Scope::userIds($actor);
+        $sql = 'SELECT j.*, u.username, d.name AS domain FROM cron_jobs j JOIN users u ON u.id = j.user_id LEFT JOIN domains d ON d.id = j.domain_id WHERE 1 = 1';
+        $p = [];
+        if ($ids !== null) {
+            $sql .= ' AND j.user_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
+            $p = $ids;
+        }
+        if ($domainId !== null) {
+            $sql .= ' AND j.domain_id = ?';
+            $p[] = $domainId;
+        }
+        return DB::all($sql . ' ORDER BY d.name IS NULL DESC, d.name, j.id', $p);
+    }
+
     /** Push all enabled jobs of a user to the system crontab of its Linux account. */
     public static function sync(int $userId): void
     {
-        $jobs = DB::all('SELECT j.id, j.schedule, j.command, j.log_output AS log, d.name AS domain FROM cron_jobs j LEFT JOIN domains d ON d.id = j.domain_id
-                         WHERE j.user_id = ? AND j.enabled = 1 ORDER BY j.id', [$userId]);
+        $jobs = DB::all('SELECT j.id, j.schedule, j.command, j.log_output AS log, CASE WHEN j.run_in_home = 1 THEN NULL ELSE d.name END AS domain
+                         FROM cron_jobs j LEFT JOIN domains d ON d.id = j.domain_id WHERE j.user_id = ? AND j.enabled = 1 ORDER BY j.id', [$userId]);
         Ctl::call('cron.apply', ['account' => 'hv' . $userId, 'jobs' => $jobs]);
     }
 

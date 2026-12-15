@@ -29,6 +29,7 @@
       </div>
     <?php endif; ?>
     <?php foreach ($r['warnings'] ?? [] as $w): ?><p class="text-sm text-amber-700 dark:text-amber-300">⚠ <?= e($w) ?></p><?php endforeach; ?>
+    <?php if (!empty($r['rules_pending']) && !empty($i['did'])): ?><p class="text-sm"><a class="link" href="/domains/<?= (int)$i['did'] ?>/nginx"><?= e(t('transfer.review_rules')) ?> &rarr;</a></p><?php endif; ?>
     <?php if ($i['status'] === 'failed'): ?>
       <p class="text-sm text-red-600"><?= e($r['error'] ?? '') ?></p>
       <form method="post" action="/transfers/<?= (int)$t['id'] ?>/items/<?= (int)$i['id'] ?>/retry"><?= csrf_field() ?><button class="btn"><?= e(t('transfer.retry')) ?></button>
