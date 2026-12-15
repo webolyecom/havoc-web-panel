@@ -112,6 +112,9 @@ browser ──HTTPS──> havoc-panel-nginx ──> havoc-panel-fpm (user: havo
 * A host name containing a dot is treated as fully qualified, a single label is relative to the zone, `@` is the zone apex.
 * Not included yet: DNSSEC, secondary/slave zones, NS records for sub-delegation, import/export of zone files.
 
+## Let's Encrypt DNS pre-check
+* Before every Let's Encrypt request (sites and the panel address) the root helper looks up the name's A/AAAA records and fetches a token over HTTP from each address. Lookup order (`ctl/lib/Resolver.php`): the system resolver; if empty, `resolvectl flush-caches` and again; if still empty, 1.1.1.1, 8.8.8.8 and 9.9.9.9 directly over UDP. A cached "not found" from before a record was added therefore no longer blocks the certificate.
+
 ## Site transfer notes
 * The source panel answers `/transfer/v1/*` only with a valid, unexpired, unrevoked key (optionally locked to one IP address); it can list and export only the sites chosen for the key. Packages are built in `/var/backups/havoc/transfer/<id>/` (files by tar running as the account, `mariadb-dump --single-transaction`) and removed after the download or after 24 hours.
 * The destination downloads into `/var/backups/havoc/incoming/<id>/` in 32 MB ranges, verifies SHA-256, then imports as the receiving account: tar extracts only the domain's folder, the SQL dump (DEFINER clauses removed) is imported with the site's own database user, then the user gets its old password hash back. Database names get this server's prefix (`hv<old>_x` → `hv<new>_x`); config files (wp-config.php, .env, …) are updated, and WordPress paths are fixed with WP-CLI.
