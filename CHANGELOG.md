@@ -2,6 +2,10 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.12.9] – 2026-12-15
+### Fixed
+- **"<name> has no A/AAAA record" although the record exists** (panel address certificate, site SSL). The DNS check before Let's Encrypt used only the server's own resolver, which keeps a "not found" answer for up to an hour (systemd-resolved and the provider's DNS). A record added right after a first attempt stayed invisible here while Let's Encrypt already saw it. Now, when nothing is found, the check flushes the resolver cache and asks again, then asks 1.1.1.1, 8.8.8.8 and 9.9.9.9 directly (built-in DNS client, no extra package).
+
 ## [0.12.8] – 2026-12-15
 ### Fixed
 - **Site transfer: custom Nginx rules now come along.** They used to be dropped whenever they contained a directive outside the hosting-user whitelist ("Directive … is not allowed here"). Now the old home path is mapped to the new account's, whitelisted rules are activated at once, and admin-level rules are copied and wait on the site's Nginx rules page for one-click approval (or discarding); the transfer result links there. Harmless gzip tuning (`gzip_comp_level`, `gzip_min_length`, `gzip_proxied`, `gzip_disable`, `gzip_http_version`) is now allowed for everyone. The result also warns when the site's `.htaccess` rewrite rules will not be read (destination runs Nginx) or the Nginx rules will not be used (destination runs LiteSpeed).

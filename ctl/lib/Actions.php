@@ -401,14 +401,9 @@ final class Actions
         $out = [];
         try {
             foreach ($names as $n) {
-                $ips = [];
-                foreach (@dns_get_record($n, DNS_A | DNS_AAAA) ?: [] as $r) {
-                    if (isset($r['ip'])) {
-                        $ips[] = $r['ip'];
-                    } elseif (isset($r['ipv6'])) {
-                        $ips[] = $r['ipv6'];
-                    }
-                }
+                // system resolver, then with its cache flushed, then public resolvers (a just-added record is often
+                // still cached as "not found" here while Let's Encrypt already sees it)
+                $ips = Resolver::addresses($n)['ips'];
                 if (!$ips) {
                     $out[$n] = ['ok' => false, 'reason' => 'no_dns'];
                     continue;
@@ -583,7 +578,7 @@ final class Actions
         Sys::run(['systemctl', 'reload', 'nginx']);
         $pre = $this->ssl_precheck(['names' => [$host]])['results'][$host] ?? ['ok' => false, 'reason' => 'http_fail'];
         if (empty($pre['ok'])) {
-            $why = ['no_dns' => 'has no A/AAAA record', 'private_ip' => 'points to a private address', 'cloudflare' => 'goes through the Cloudflare proxy (use "DNS only")',
+            $why = ['no_dns' => 'has no A/AAAA record (checked here and at 1.1.1.1, 8.8.8.8 and 9.9.9.9)', 'private_ip' => 'points to a private address', 'cloudflare' => 'goes through the Cloudflare proxy (use "DNS only")',
                 'ipv6_fail' => 'has an AAAA record that does not reach this server', 'http_fail' => 'does not point to this server'][$pre['reason']] ?? 'is not reachable';
             throw new \RuntimeException("$host $why.");
         }
