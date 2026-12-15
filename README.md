@@ -10,7 +10,7 @@ Manage websites, PHP versions, SSL, databases, files, backups, DNS, FTP/SFTP, fi
 from one clean interface, or simply ask Claude to do it. No license fees, ever.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-0b7fa0.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.12.7-0b7fa0.svg)
+![Version](https://img.shields.io/badge/version-0.12.8-0b7fa0.svg)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777bb4.svg)
 ![Debian](https://img.shields.io/badge/Debian-12%20%7C%2013-a81d33.svg)
 ![Status](https://img.shields.io/badge/status-beta-f59e0b.svg)
@@ -77,12 +77,12 @@ Contributions back to the project are very welcome, but never required.
 - **Log center**: access, error and PHP logs of every site, live viewer with filters, download and cleanup
 
 ### ⏱️ Automation & backups
-- **Cron jobs** with presets, a visual builder, human-readable description and next run times, output logs and *Run now*
+- **Cron jobs** belong to a site: listed and added on the site's page or in the Cron jobs menu (with a site filter); presets, a visual builder, human-readable description and next run times, output logs and *Run now*
 - Scheduled **backups** (files + databases) with retention, one-click restore, and copies on **Google Drive, OneDrive, Dropbox**, S3 (Cloudflare R2, Backblaze B2…), FTP or SFTP; optional client-side **encryption**
 
 ### 🚚 Site transfer
 - Move sites **from another Havoc server**: paste a transfer key, pick the sites, done
-- Files, databases (users keep their passwords), PHP and site settings, aliases, redirects, cron jobs and the SSL certificate; the owner is created with the same panel password
+- Files, databases (users keep their passwords), PHP and site settings, custom Nginx rules (admin-only rules wait for one-click approval), aliases, redirects, the site's cron jobs and the SSL certificate; the owner is created with the same panel password
 - Resumable, checksum-verified download; failed sites are rolled back and can be retried; nothing changes on the old server
 
 </td>

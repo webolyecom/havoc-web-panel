@@ -19,8 +19,14 @@
   <div class="flex items-end"><button class="btn w-full"><?= e(t('domains.add')) ?></button></div>
   <p class="text-xs text-slate-500 sm:col-span-6"><?= e(t('domains.type_hint')) ?></p>
 </form>
+<div class="mb-3 flex flex-wrap items-center gap-1.5 text-sm" role="group" aria-label="<?= e(t('domains.sort')) ?>">
+  <span class="mr-1 text-slate-500"><?= e(t('domains.sort')) ?>:</span>
+  <?php foreach (['newest' => 'domains.sort_newest', 'oldest' => 'domains.sort_oldest', 'name' => 'domains.sort_name'] as $sk => $sl): ?>
+    <a href="/domains?sort=<?= $sk ?>" class="rounded-full border px-3 py-1 <?= $sort === $sk ? 'border-brand bg-brand/10 text-brand' : 'border-slate-200 text-slate-600 hover:border-brand/50 hover:text-brand dark:border-slate-700 dark:text-slate-300' ?>"<?= $sort === $sk ? ' aria-current="true"' : '' ?>><?= e(t($sl)) ?></a>
+  <?php endforeach; ?>
+</div>
 <div class="card overflow-x-auto p-0"><table class="table">
-  <thead><tr><th><?= e(t('domains.name')) ?></th><th><?= e(t('domains.type')) ?></th><th><?= e(t('domains.owner')) ?></th><th>PHP</th><th>SSL</th><th><?= e(t('common.status')) ?></th><th></th></tr></thead>
+  <thead><tr><th><?= e(t('domains.name')) ?></th><th><?= e(t('domains.type')) ?></th><th><?= e(t('domains.owner')) ?></th><th>PHP</th><th>SSL</th><th><?= e(t('common.status')) ?></th><th><?= e(t('domains.added')) ?></th><th></th></tr></thead>
   <tbody>
   <?php foreach ($domains as $d): $alias = $d['type'] === 'alias'; ?>
     <tr><td class="font-medium"><a class="text-brand hover:underline" href="/domains/<?= (int)($alias ? $d['parent_id'] : $d['id']) ?>"><?= e($d['name']) ?></a></td>
@@ -30,8 +36,9 @@
         <?php elseif (in_array($d['ssl_auto'], ['running', 'pending'], true)): ?><span class="badge badge-warn" title="<?= e(Havoc\Services\SslService::describe($d)[1]) ?>"><?= e(t('ssl.st_' . $d['ssl_auto'])) ?></span>
         <?php elseif ($d['ssl_auto'] === 'failed'): ?><span class="badge badge-warn" title="<?= e(Havoc\Services\SslService::describe($d)[1]) ?>"><?= e(t('ssl.st_failed')) ?></span><?php else: ?>—<?php endif; ?></td>
       <td><span class="badge <?= $d['status'] === 'active' ? 'badge-ok' : 'badge-warn' ?>"><?= e($d['status']) ?></span></td>
+      <td class="whitespace-nowrap text-sm text-slate-500" title="<?= e((string)$d['created_at']) ?>"><?= e(substr((string)$d['created_at'], 0, 10)) ?></td>
       <td class="space-x-3 text-right"><?php if (!$alias): ?><a class="text-sm text-slate-500 hover:underline" href="/domains/<?= (int)$d['id'] ?>/files"><?= e(t('files.title')) ?></a><a class="text-sm text-slate-500 hover:underline" href="/domains/<?= (int)$d['id'] ?>/logs"><?= e(t('domains.logs')) ?></a><?php if ($d['status'] === 'active'): ?><a class="text-sm text-slate-500 hover:underline" href="<?= e(Havoc\Services\PreviewService::url($d)) ?>" target="_blank" rel="noopener" title="<?= e(t('pv.hint')) ?>"><?= e(t('pv.open')) ?></a><?php endif; ?><?php endif; ?>
         <?php if ($alias): ?><form method="post" action="/domains/<?= (int)$d['id'] ?>/delete" class="inline" data-confirm="<?= e(t('common.confirm')) ?>"><?= csrf_field() ?><button class="text-sm text-red-600 hover:underline"><?= e(t('common.delete')) ?></button></form><?php endif; ?></td></tr>
   <?php endforeach; ?>
-  <?php if (!$domains): ?><tr><td colspan="7" class="py-8 text-center text-slate-400"><?= e(t('common.empty')) ?></td></tr><?php endif; ?>
+  <?php if (!$domains): ?><tr><td colspan="8" class="py-8 text-center text-slate-400"><?= e(t('common.empty')) ?></td></tr><?php endif; ?>
   </tbody></table></div>

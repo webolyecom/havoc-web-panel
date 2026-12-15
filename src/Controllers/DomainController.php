@@ -23,8 +23,17 @@ final class DomainController extends Controller
         if ($u['role'] === 'reseller') {
             array_unshift($owners, ['id' => $u['id'], 'username' => $u['username']]);
         }
-        $all = Scope::domains($u);
-        return view('domains/index', ['domains' => $all, 'owners' => $owners, 'php' => DomainService::phpVersions(),
+        $all = Scope::domains($u);                                // by name (the parent list of the form stays alphabetical)
+        // list order: newest first (default), oldest first or A-Z; the choice is remembered for the session
+        $sort = (string)($_GET['sort'] ?? ($_SESSION['domains_sort'] ?? 'newest'));
+        $sort = in_array($sort, ['newest', 'oldest', 'name'], true) ? $sort : 'newest';
+        $_SESSION['domains_sort'] = $sort;
+        $list = $all;
+        if ($sort !== 'name') {
+            $dir = $sort === 'newest' ? -1 : 1;
+            usort($list, static fn($a, $b) => $dir * ([(string)$a['created_at'], (int)$a['id']] <=> [(string)$b['created_at'], (int)$b['id']]));
+        }
+        return view('domains/index', ['domains' => $list, 'sort' => $sort, 'owners' => $owners, 'php' => DomainService::phpVersions(),
             'mains' => array_values(array_filter($all, fn($d) => in_array($d['type'], ['main', 'addon'], true))),
             'sslAuto' => SslService::enabled(), 'sslAutoHttps' => SslService::autoHttps()]);
     }
@@ -59,7 +68,7 @@ final class DomainController extends Controller
     }
 
     /** The site pages under /domains/{id}/<section> (GET; the forms post to the same addresses where they exist). */
-    public const SECTIONS = ['wordpress', 'php', 'php-ini', 'ssl', 'security', 'nginx', 'aliases', 'redirects', 'databases', 'search', 'rename', 'delete'];
+    public const SECTIONS = ['wordpress', 'cron', 'php', 'php-ini', 'ssl', 'security', 'nginx', 'aliases', 'redirects', 'databases', 'search', 'rename', 'delete'];
 
     /** Site overview: a short summary and one tile per settings page (cheap: no helper calls). */
     public function show(): Response
@@ -77,6 +86,7 @@ final class DomainController extends Controller
                 'redirects' => (int)DB::q('SELECT COUNT(*) FROM redirects WHERE domain_id = ?', [$id])->fetchColumn(),
                 'aliases' => (int)DB::q("SELECT COUNT(*) FROM domains WHERE parent_id = ? AND type = 'alias'", [$id])->fetchColumn(),
                 'ini' => count(json_decode((string)($d['php_ini'] ?? ''), true) ?: []),
+                'cron' => (int)DB::q('SELECT COUNT(*) FROM cron_jobs WHERE domain_id = ?', [$id])->fetchColumn(),
                 'rules' => count(array_filter(explode("\n", (string)($d['nginx_custom'] ?? '')), static fn($l) => trim($l) !== '' && !str_starts_with(trim($l), '#'))),
             ],
             'searchOn' => MeiliService::installed() ? (bool)MeiliService::site($id) : null]);
@@ -118,6 +128,14 @@ final class DomainController extends Controller
                 $formRules = $_SESSION['form_rules'] ?? null;
                 unset($_SESSION['form_rules']);
                 $data['rules'] = $formRules ?? (string)($d['nginx_custom'] ?? '');
+                break;
+            case 'cron':
+                $run = $_SESSION['cron_run'] ?? null;
+                unset($_SESSION['cron_run']);
+                // the site's jobs; the edit form may move one to another site of the same account
+                $data += ['rows' => \Havoc\Services\CronService::jobs($this->user(), (int)$d['id']), 'run' => $run,
+                    'domains' => DB::all("SELECT id, name, user_id, type FROM domains WHERE user_id = ? AND type <> 'alias' ORDER BY name", [$d['user_id']]),
+                    'tz' => \Havoc\Services\CronService::timezone()->getName(), 'presets' => \Havoc\Services\CronService::PRESETS];
                 break;
             case 'aliases':
                 $data['aliases'] = DB::all("SELECT id, name, alias_redirect FROM domains WHERE parent_id = ? AND type = 'alias' ORDER BY name", [$d['id']]);
@@ -430,6 +448,16 @@ final class DomainController extends Controller
         return $this->to('/domains/' . $d['id'] . '/php-ini');
     }
 
+    /** Throws away the Nginx rules a transfer brought along that were never approved (admins). */
+    public function nginxDiscard(): Response
+    {
+        $d = $this->domain();
+        DB::update('domains', (int)$d['id'], ['nginx_custom_pending' => null, 'nginx_custom_pending_from' => null]);
+        \Havoc\Core\Audit::log('domain.nginx_discard', $d['name'], [], $this->user());
+        $this->flash('success', t('common.saved'));
+        return $this->to('/domains/' . $d['id'] . '/nginx');
+    }
+
     /** Per-domain Nginx rules. Users: directive whitelist; admins: free, but every version must pass nginx -t. */
     public function nginxRules(): Response
     {
@@ -441,7 +469,12 @@ final class DomainController extends Controller
             if (!$trusted && trim($rules) !== '') {
                 \Havoc\Ctl\NginxCustom::validateUser($rules);
             }
-            DomainService::update($u, $d, ['nginx_custom' => $rules, 'nginx_custom_trusted' => (int)$trusted]);
+            $fields = ['nginx_custom' => $rules, 'nginx_custom_trusted' => (int)$trusted];
+            if ($trusted && $this->req->post('approve')) {
+                // rules that came with a transfer, approved here by an admin
+                $fields += ['nginx_custom_pending' => null, 'nginx_custom_pending_from' => null];
+            }
+            DomainService::update($u, $d, $fields);
             $this->flash('success', t('common.saved'));
         } catch (\Throwable $e) {
             $this->flash('error', t('common.failed') . ': ' . $e->getMessage());

@@ -20,6 +20,7 @@ final class TransferController extends Controller
             FROM transfers t ORDER BY t.id DESC LIMIT 30');
         return view('transfer/index', ['newKey' => $newKey, 'transfers' => $transfers,
             'keys' => DB::all('SELECT * FROM transfer_keys WHERE revoked = 0 AND expires_at > ? ORDER BY id DESC', [time()]),
+            'names' => array_column(DB::all('SELECT id, name FROM domains'), 'name', 'id'),
             'domains' => DB::all("SELECT id, name, type FROM domains WHERE type != 'alias' AND status = 'active' ORDER BY name"),
             'base' => self::base(), 'myIp' => $this->req->ip()]);
     }
@@ -32,8 +33,10 @@ final class TransferController extends Controller
 
     public function keyStore(): Response
     {
-        $all = $this->req->str('scope', 'all') === 'all';
-        $ids = $all ? null : array_values(array_filter(array_map('intval', (array)$this->req->post('domains', []))));
+        // ticked sites always limit the key, even if "all sites" was left selected (it is the default)
+        $ticked = array_values(array_unique(array_filter(array_map('intval', (array)$this->req->post('domains', [])))));
+        $all = $this->req->str('scope', 'all') === 'all' && !$ticked;
+        $ids = $all ? null : $ticked;
         if (!$all && !$ids) {
             $this->flash('error', t('transfer.e_no_sites'));
             return $this->to('/transfers');

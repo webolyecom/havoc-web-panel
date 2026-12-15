@@ -2,6 +2,16 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.12.8] – 2026-12-15
+### Fixed
+- **Site transfer: custom Nginx rules now come along.** They used to be dropped whenever they contained a directive outside the hosting-user whitelist ("Directive … is not allowed here"). Now the old home path is mapped to the new account's, whitelisted rules are activated at once, and admin-level rules are copied and wait on the site's Nginx rules page for one-click approval (or discarding); the transfer result links there. Harmless gzip tuning (`gzip_comp_level`, `gzip_min_length`, `gzip_proxied`, `gzip_disable`, `gzip_http_version`) is now allowed for everyone. The result also warns when the site's `.htaccess` rewrite rules will not be read (destination runs Nginx) or the Nginx rules will not be used (destination runs LiteSpeed).
+- **Transfer keys covered every site** when sites were ticked but "All sites" (the default) stayed selected. Ticked sites now always limit the key, ticking a site switches to "Selected sites", and the active-key list names the sites. Keys created before this version may cover all sites: revoke and recreate them.
+- Deleting a site now also removes its cron jobs from the account's crontab.
+
+### Changed
+- **Cron jobs belong to a site.** Each site has a Cron jobs page (list, add, run, edit), and the Cron jobs menu lists all jobs with their site, a site filter and the site to choose when adding. Jobs start in the site's folder or, if chosen, the home folder. A site's jobs travel with it in a site transfer. Existing jobs without a site were linked to the site their command names (or the account's only site), keeping their start folder; the rest are flagged until a site is chosen.
+- **Domain list sorting:** newest first (default), oldest first or A–Z, remembered for the session, with an Added column.
+
 ## [0.12.7] – 2026-12-14
 ### Added
 - **FFmpeg add-on** (Add-ons → FFmpeg): one-click install / uninstall of FFmpeg and ffprobe from the Debian packages, in the background with a live log. The page shows the version, the program paths, the CPU cores and which common encoders are available (H.264, H.265, VP9, AV1, AAC, MP3, Opus, WebP, JPEG, PNG, GIF), and explains how to use it: websites cannot run it during a web request (exec and friends stay disabled in every site's PHP), so it runs from a cron job or an application, with copy-ready examples (thumbnail, web-friendly MP4, ffprobe) that use low priority and a thread limit. Listed in System updates → Software and in the menu.

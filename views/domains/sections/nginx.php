@@ -10,6 +10,19 @@ $snippets = [
     t('nginx.sn_nowww') => "if (\$host ~* ^www\\.(.+)\$) {\n    return 301 \$scheme://\$1\$request_uri;\n}",
 ];
 ?>
+<?php $pending = trim((string)($d['nginx_custom_pending'] ?? '')); if ($pending !== ''): ?>
+  <div class="card mb-6 space-y-3 border-amber-300/70 dark:border-amber-500/30">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="h2 mb-0"><?= e(t('nginx.pending_title')) ?></h2>
+      <?php if ($isAdmin): ?><div class="flex flex-wrap gap-2">
+        <form method="post" action="/domains/<?= $id ?>/nginx" data-confirm="<?= e(t('nginx.pending_confirm')) ?>"><?= csrf_field() ?><input type="hidden" name="rules" value="<?= e($pending) ?>"><input type="hidden" name="approve" value="1"><button class="btn"><?= e(t('nginx.pending_approve')) ?></button></form>
+        <form method="post" action="/domains/<?= $id ?>/nginx/discard" data-confirm="<?= e(t('common.confirm')) ?>"><?= csrf_field() ?><button class="btn-ghost border border-slate-300 dark:border-slate-700"><?= e(t('nginx.pending_discard')) ?></button></form>
+      </div><?php endif; ?>
+    </div>
+    <p class="text-sm text-slate-600 dark:text-slate-300"><?= e(t($isAdmin ? 'nginx.pending_admin' : 'nginx.pending_user', ['from' => (string)($d['nginx_custom_pending_from'] ?? '') ?: '—'])) ?></p>
+    <pre class="max-h-80 overflow-auto rounded-lg bg-ink-950 p-3 font-mono text-xs leading-5 text-slate-200"><?= e($pending) ?></pre>
+  </div>
+<?php endif; ?>
   <form method="post" action="/domains/<?= $id ?>/nginx" class="card space-y-3" id="nginx-rules"><?= csrf_field() ?>
     <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="h2"><?= e(t('nginx.title')) ?></h2><button class="btn"><?= e(t('common.save')) ?></button></div>
     <p class="text-xs text-slate-500"><?= e(t($isAdmin ? 'nginx.hint_admin' : 'nginx.hint_user')) ?></p>

@@ -40,6 +40,7 @@ return static function (Router $r): void {
     $r->post('/domains/{id}/security', [DomainController::class, 'security'], ['auth']);
     $r->post('/domains/{id}/php-ini', [DomainController::class, 'phpIni'], ['auth']);
     $r->post('/domains/{id}/nginx', [DomainController::class, 'nginxRules'], ['auth']);
+    $r->post('/domains/{id}/nginx/discard', [DomainController::class, 'nginxDiscard'], ['admin']);
     $r->post('/domains/{id}/ssl', [DomainController::class, 'ssl'], ['auth']);
     $r->post('/domains/{id}/redirects', [DomainController::class, 'redirectAdd'], ['auth']);
     $r->post('/domains/{id}/redirects/{rid}/delete', [DomainController::class, 'redirectDelete'], ['auth']);

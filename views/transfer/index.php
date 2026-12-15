@@ -27,10 +27,10 @@
         <?php foreach ([1 => '1 h', 6 => '6 h', 24 => '24 h', 72 => '3 d', 168 => '7 d'] as $h => $l): ?><option value="<?= $h ?>" <?= $h === 24 ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></div>
     </div>
     <div><p class="label"><?= e(t('transfer.sites')) ?></p>
-      <label class="flex items-center gap-2 text-sm"><input type="radio" name="scope" value="all" checked> <?= e(t('transfer.all_sites', ['n' => count($domains)])) ?></label>
-      <label class="flex items-center gap-2 text-sm"><input type="radio" name="scope" value="some"> <?= e(t('transfer.some_sites')) ?></label>
+      <label class="flex items-center gap-2 text-sm"><input type="radio" name="scope" value="all" checked data-scope-all> <?= e(t('transfer.all_sites', ['n' => count($domains)])) ?></label>
+      <label class="flex items-center gap-2 text-sm"><input type="radio" name="scope" value="some" data-scope-some> <?= e(t('transfer.some_sites')) ?></label>
       <div class="mt-2 grid max-h-40 grid-cols-2 gap-1 overflow-auto rounded-lg border border-slate-200 p-2 text-sm dark:border-slate-700">
-        <?php foreach ($domains as $d): ?><label class="flex items-center gap-2"><input type="checkbox" name="domains[]" value="<?= (int)$d['id'] ?>"> <?= e($d['name']) ?></label><?php endforeach; ?>
+        <?php foreach ($domains as $d): ?><label class="flex items-center gap-2"><input type="checkbox" name="domains[]" value="<?= (int)$d['id'] ?>" data-scope-site> <?= e($d['name']) ?></label><?php endforeach; ?>
         <?php if (!$domains): ?><span class="text-slate-400"><?= e(t('common.empty')) ?></span><?php endif; ?>
       </div></div>
     <div><label class="label"><?= e(t('transfer.only_ip')) ?> <span class="text-slate-400">(<?= e(t('backups.optional')) ?>)</span></label><input class="input font-mono" name="allowed_ip" placeholder="203.0.113.20">
@@ -46,7 +46,7 @@
   <?php foreach ($keys as $k): $ids = $k['domains'] === null ? null : json_decode($k['domains'], true); ?>
     <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
       <span><span class="font-medium"><?= e($k['label']) ?></span>
-        <span class="text-slate-500">· <?= e($ids === null ? t('transfer.all') : t('transfer.n_sites', ['n' => count($ids)])) ?> · <?= e(t('transfer.until', ['t' => date('Y-m-d H:i', (int)$k['expires_at'])])) ?><?= $k['allowed_ip'] ? ' · ' . e($k['allowed_ip']) : '' ?></span>
+        <span class="text-slate-500">· <?php if ($ids === null): ?><?= e(t('transfer.all')) ?><?php else: $nm = array_map(static fn($i) => $names[$i] ?? '#' . $i, $ids); ?><span title="<?= e(implode(', ', $nm)) ?>"><?= e(count($nm) <= 3 ? implode(', ', $nm) : implode(', ', array_slice($nm, 0, 3)) . ' ' . t('transfer.n_more', ['n' => count($nm) - 3])) ?></span><?php endif; ?> · <?= e(t('transfer.until', ['t' => date('Y-m-d H:i', (int)$k['expires_at'])])) ?><?= $k['allowed_ip'] ? ' · ' . e($k['allowed_ip']) : '' ?></span>
         <?php if ($k['last_used']): ?><span class="text-xs text-slate-400">· <?= e(t('transfer.used', ['t' => $k['last_used'], 'ip' => $k['last_ip']])) ?></span><?php endif; ?></span>
       <form method="post" action="/transfers/keys/<?= (int)$k['id'] ?>/revoke" data-confirm="<?= e(t('transfer.revoke_confirm')) ?>"><?= csrf_field() ?><button class="btn-ghost text-xs text-red-600"><?= e(t('transfer.revoke')) ?></button></form>
     </div>
