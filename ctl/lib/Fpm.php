@@ -10,6 +10,8 @@ namespace Havoc\Ctl;
 final class Fpm
 {
     private const DISABLED = 'exec,passthru,shell_exec,system,proc_open,popen,pcntl_exec,show_source,dl,symlink,link';
+    /** Still disabled on a site whose admin allowed it to start programs (allow_exec). */
+    private const DISABLED_EXEC_ALLOWED = 'pcntl_exec,show_source,dl,symlink,link';
 
     public static function installedVersions(): array
     {
@@ -81,7 +83,11 @@ final class Fpm
         // CVE-2026-115560); almost no site uses it.
         Sys::write("$scan/98-havoc-security.ini", "; written by Havoc WEB Panel\nsession.upload_progress.enabled = 0\n", 0644);
 
-        $disabled = self::DISABLED;
+        // a site an admin allowed to start programs (ffmpeg, ...) gets exec & co. and a PATH for them; the programs run as
+        // the site's own user, but outside open_basedir
+        $allowExec = !empty($vh['allow_exec']);
+        $disabled = $allowExec ? self::DISABLED_EXEC_ALLOWED : self::DISABLED;
+        $execEnv = $allowExec ? "env[PATH] = /usr/local/bin:/usr/bin:/bin\nenv[TMPDIR] = $home/tmp\n" : '';
         $pool = <<<INI
 [global]
 pid = /run/havoc-fpm/$id.pid
@@ -102,7 +108,7 @@ php_admin_value[sys_temp_dir] = $home/tmp
 php_admin_value[session.save_path] = $home/tmp
 php_admin_value[disable_functions] = $disabled
 php_admin_value[expose_php] = off
-
+{$execEnv}
 INI;
         $pool .= PhpIni::poolLines((array)($vh['php_ini'] ?? []), PhpIni::adminLines((string)($vh['php_ini_admin'] ?? '')));
         $poolFile = "/etc/havoc/fpm/$id.conf";

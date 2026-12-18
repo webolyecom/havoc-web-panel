@@ -112,6 +112,10 @@ browser ──HTTPS──> havoc-panel-nginx ──> havoc-panel-fpm (user: havo
 * A host name containing a dot is treated as fully qualified, a single label is relative to the zone, `@` is the zone apex.
 * Not included yet: DNSSEC, secondary/slave zones, NS records for sub-delegation, import/export of zone files.
 
+## Running programs from PHP (per site)
+* Every site's PHP-FPM pool disables `exec, passthru, shell_exec, system, proc_open, popen, pcntl_exec, show_source, dl, symlink, link` (`php_admin_value`, cannot be changed by the site, nor by admin php.ini lines).
+* Site → Security → "Allow PHP to run programs" (admins, `domains.allow_exec`) leaves only `pcntl_exec, show_source, dl, symlink, link` disabled for that site and adds `env[PATH] = /usr/local/bin:/usr/bin:/bin` and `env[TMPDIR] = <home>/tmp` to its pool. Started programs run as the account (file permissions still separate accounts) but are not bound by `open_basedir`. Use it only for trusted, maintained sites (e.g. ffmpeg exports); otherwise prefer a cron job or an Application. Not carried over by a site transfer.
+
 ## Let's Encrypt DNS pre-check
 * Before every Let's Encrypt request (sites and the panel address) the root helper looks up the name's A/AAAA records and fetches a token over HTTP from each address. Lookup order (`ctl/lib/Resolver.php`): the system resolver; if empty, `resolvectl flush-caches` and again; if still empty, 1.1.1.1, 8.8.8.8 and 9.9.9.9 directly over UDP. A cached "not found" from before a record was added therefore no longer blocks the certificate.
 

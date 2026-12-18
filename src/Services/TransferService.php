@@ -166,7 +166,7 @@ final class TransferService
             $r = Ctl::call('transfer.export', ['id' => $id, 'account' => 'hv' . $d['user_id'], 'domain' => $d['name'], 'dbs' => $o['dbs'] ?? [],
                 'ssl' => !empty($o['ssl']) && $d['ssl_mode'] !== 'none', 'ssl_mode' => $d['ssl_mode'], 'meili' => $search['prefix'] ?? null], 7200);
             $settings = array_intersect_key($d, array_flip(['php_version', 'php_extensions', 'opcache_enabled', 'opcache_memory', 'force_https', 'hsts', 'waf',
-                'logs_enabled', 'php_ini', 'php_ini_admin', 'nginx_custom', 'nginx_custom_trusted', 'ssl_mode']));
+                'logs_enabled', 'php_ini', 'php_ini_admin', 'nginx_custom', 'nginx_custom_trusted', 'ssl_mode', 'allow_exec']));
             $parent = $d['parent_id'] ? DB::one('SELECT name FROM domains WHERE id = ?', [$d['parent_id']]) : null;
             $manifest = ['format' => 1, 'domain' => $d['name'], 'type' => $d['type'], 'parent' => $parent['name'] ?? null,
                 'home' => "/home/hv{$d['user_id']}/domains/{$d['name']}", 'settings' => $settings,
@@ -449,6 +449,10 @@ final class TransferService
                 'hsts' => (int)$s['hsts'], 'waf' => (int)$s['waf'], 'logs_enabled' => (int)$s['logs_enabled'], 'php_ini' => $s['php_ini']];
             // the custom Nginx rules follow in step 7b, once the old paths can be mapped to this server's
             // admin-only php.ini lines can lift an account's limits: never taken over from another server unseen
+            if (!empty($s['allow_exec'])) {
+                // an admin decision on the old server; never switched on here unseen
+                $result['warnings'][] = t('transfer.w_allow_exec');
+            }
             if (trim((string)($s['php_ini_admin'] ?? '')) !== '') {
                 $result['warnings'][] = t('transfer.w_php_admin', ['lines' => mb_substr(trim((string)$s['php_ini_admin']), 0, 300)]);
             }

@@ -266,7 +266,7 @@ final class Actions
             'opcache' => ['enable' => (int)!empty($a['opcache']['enable']), 'memory' => max(32, min(1024, (int)($a['opcache']['memory'] ?? 128)))],
             'limits' => ['ram_mb' => (int)($a['limits']['ram_mb'] ?? 1024), 'cpu_percent' => (int)($a['limits']['cpu_percent'] ?? 100)],
             'force_https' => !empty($a['force_https']), 'hsts' => !empty($a['hsts']), 'suspended' => !empty($a['suspended']),
-            'waf' => !empty($a['waf']), 'logs' => !empty($a['logs']), 'ssl' => [],
+            'waf' => !empty($a['waf']), 'logs' => !empty($a['logs']), 'ssl' => [], 'allow_exec' => !empty($a['allow_exec']),
             'php_ini' => PhpIni::userSettings(is_array($a['php_ini'] ?? null) ? $a['php_ini'] : []),
             'php_ini_admin' => (string)($a['php_ini_admin'] ?? ''),
             'nginx_custom' => self::customRules($a),
