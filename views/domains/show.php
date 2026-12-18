@@ -6,7 +6,7 @@ $id = (int)$d['id'];
 $https = $d['ssl_mode'] !== 'none';
 $url = ($https ? 'https://' : 'http://') . $d['name'];
 $on = static fn(bool $b): string => $b ? t('dsec.on') : t('dsec.off');
-$flags = array_keys(array_filter(['HTTPS' => $d['force_https'], 'HSTS' => $d['hsts'], 'WAF' => $d['waf']]));
+$flags = array_keys(array_filter(['HTTPS' => $d['force_https'], 'HSTS' => $d['hsts'], 'WAF' => $d['waf'], 'exec' => !empty($d['allow_exec'])]));
 // short status per tile: [text, badge class or '']
 $status = [
     'files' => [t('dsec.d_files'), ''],

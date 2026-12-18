@@ -43,6 +43,7 @@ final class DomainService
             'limits' => $res['limits'], 'pool' => $res['pool'],
             'php_ini' => json_decode((string)($d['php_ini'] ?? ''), true) ?: [],
             'php_ini_admin' => (string)($d['php_ini_admin'] ?? ''),
+            'allow_exec' => !empty($d['allow_exec']),
             'nginx_custom' => (string)($d['nginx_custom'] ?? ''),
             'nginx_custom_trusted' => !empty($d['nginx_custom_trusted']),
             'app' => WebAppService::proxyFor((int)$d['id']),           // reverse proxy to a bound application, or null

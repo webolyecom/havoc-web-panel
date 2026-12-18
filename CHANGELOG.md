@@ -2,6 +2,10 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.13.0] – 2026-12-18
+### Added
+- **Per-site permission to run programs from PHP** (Site → Security, admins only): "Allow PHP to run programs (exec, shell_exec, proc_open, …)". For sites that call ffmpeg, ImageMagick, wkhtmltopdf, git and the like during a web request. On that site only, `exec`, `passthru`, `shell_exec`, `system`, `proc_open` and `popen` are enabled and the PHP-FPM pool gets a `PATH` (and `TMPDIR` = the account's tmp); `pcntl_exec`, `show_source`, `dl`, `symlink` and `link` stay disabled. Programs run as the site's own user (other accounts' files stay unreadable) but outside `open_basedir`. Off by default; the page states the risk. Non-admins see when it is on but cannot change it. A site transfer never switches it on: the result says when the old server had it. The FFmpeg add-on page mentions it.
+
 ## [0.12.9] – 2026-12-15
 ### Fixed
 - **"<name> has no A/AAAA record" although the record exists** (panel address certificate, site SSL). The DNS check before Let's Encrypt used only the server's own resolver, which keeps a "not found" answer for up to an hour (systemd-resolved and the provider's DNS). A record added right after a first attempt stayed invisible here while Let's Encrypt already saw it. Now, when nothing is found, the check flushes the resolver cache and asks again, then asks 1.1.1.1, 8.8.8.8 and 9.9.9.9 directly (built-in DNS client, no extra package).

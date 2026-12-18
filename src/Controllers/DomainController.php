@@ -256,6 +256,10 @@ final class DomainController extends Controller
         $d = $this->domain();
         $fields = ['force_https' => (int)(bool)$this->req->post('force_https'), 'hsts' => (int)(bool)$this->req->post('hsts'),
             'waf' => (int)(bool)$this->req->post('waf'), 'logs_enabled' => (int)(bool)$this->req->post('logs_enabled')];
+        if ($this->user()['role'] === 'admin') {
+            // letting a site start programs is an admin decision; others keep whatever is set
+            $fields['allow_exec'] = (int)(bool)$this->req->post('allow_exec');
+        }
         if (($fields['force_https'] || $fields['hsts']) && $d['ssl_mode'] === 'none') {
             $this->flash('error', t('ssl.need_cert'));
             return $this->to('/domains/' . $d['id'] . '/security');
