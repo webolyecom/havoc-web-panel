@@ -2,6 +2,10 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.13.1] – 2026-12-19
+### Fixed
+- **Google Drive: "Error 403: rate_limit_exceeded" when connecting.** The panel signed in through rclone's built-in Google app, which all rclone users share and whose new sign-ins Google rate-limits. The Google Drive form now has "Use your own Google app" (Client ID + Client secret of a free Google Cloud "Desktop app" client, with step-by-step instructions). The client is used for the sign-in and stored encrypted with the target, since rclone refreshes the token with it. Left empty, the shared app is used as before.
+
 ## [0.13.0] – 2026-12-18
 ### Added
 - **Per-site permission to run programs from PHP** (Site → Security, admins only): "Allow PHP to run programs (exec, shell_exec, proc_open, …)". For sites that call ffmpeg, ImageMagick, wkhtmltopdf, git and the like during a web request. On that site only, `exec`, `passthru`, `shell_exec`, `system`, `proc_open` and `popen` are enabled and the PHP-FPM pool gets a `PATH` (and `TMPDIR` = the account's tmp); `pcntl_exec`, `show_source`, `dl`, `symlink` and `link` stay disabled. Programs run as the site's own user (other accounts' files stay unreadable) but outside `open_basedir`. Off by default; the page states the risk. Non-admins see when it is on but cannot change it. A site transfer never switches it on: the result says when the old server had it. The FFmpeg add-on page mentions it.

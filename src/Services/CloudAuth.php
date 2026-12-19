@@ -38,13 +38,30 @@ final class CloudAuth
         usleep(300000);
     }
 
-    /** Starts rclone authorize and returns the provider's consent URL; the session keeps the state. */
-    public static function start(string $type): string
+    /** Google OAuth client of the user's own (Google Cloud, "Desktop app"); [] when both are empty, null when invalid. */
+    public static function googleClient(string $id, string $secret): ?array
+    {
+        $id = trim($id);
+        $secret = trim($secret);
+        if ($id === '' && $secret === '') {
+            return [];
+        }
+        if (!preg_match('/^[0-9]{6,20}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$/D', $id) || !preg_match('/^[A-Za-z0-9_\-]{10,100}$/D', $secret)) {
+            return null;
+        }
+        return ['client_id' => $id, 'client_secret' => $secret];
+    }
+
+    /**
+     * Starts rclone authorize and returns the provider's consent URL; the session keeps the state.
+     * $client: an own OAuth client (Google), instead of rclone's shared one, which Google rate-limits for new sign-ins.
+     */
+    public static function start(string $type, array $client = []): string
     {
         $backend = self::TYPES[$type][0] ?? throw new \InvalidArgumentException('Unknown service');
         self::stop();
         $log = self::dir() . '/cloud-auth-' . bin2hex(random_bytes(8)) . '.log';
-        $opts = $type === 'gdrive' ? ['scope' => 'drive.file'] : [];
+        $opts = $type === 'gdrive' ? ['scope' => 'drive.file'] + $client : [];
         $opts += (array)Config::get('backup.oauth_override.' . $type, []);   // test hook: mock provider URLs (config file only)
         $args = ['/usr/bin/setsid', '-f', '/usr/bin/timeout', (string)self::TIMEOUT, '/usr/bin/rclone', '--config', '/dev/null', 'authorize', $backend];
         if ($opts) {

@@ -93,6 +93,21 @@ $targetSel = function () use ($targets) {
       <div><label class="label"><?= e(t('common.name')) ?></label><input class="input" name="label" value="<?= e($title) ?>" required></div>
       <div><label class="label"><?= e(t('cloud.folder')) ?></label><input class="input" name="path" value="Havoc Backups"></div>
       <?= $cryptField ?>
+      <?php if ($type === 'gdrive'): ?>
+      <details class="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"><summary class="cursor-pointer font-medium"><?= e(t('cloud.own_client')) ?> <span class="font-normal text-slate-500">(<?= e(t('cloud.own_client_rec')) ?>)</span></summary>
+        <p class="mt-2 text-xs text-slate-500"><?= e(t('cloud.own_client_why')) ?></p>
+        <ol class="mt-2 list-decimal space-y-1 pl-5 text-xs text-slate-600 dark:text-slate-300">
+          <li><?= e(t('cloud.oc_1')) ?> <a class="link" href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">console.cloud.google.com</a></li>
+          <li><?= e(t('cloud.oc_2')) ?></li>
+          <li><?= e(t('cloud.oc_3')) ?></li>
+          <li><?= e(t('cloud.oc_4')) ?></li>
+        </ol>
+        <div class="mt-2 space-y-2">
+          <div><label class="label">Client ID</label><input class="input font-mono text-xs" name="client_id" autocomplete="off" placeholder="123456789012-abc….apps.googleusercontent.com"></div>
+          <div><label class="label">Client secret</label><input class="input font-mono text-xs" type="password" name="client_secret" autocomplete="new-password" placeholder="GOCSPX-…"></div>
+        </div>
+      </details>
+      <?php endif; ?>
       <button class="btn"><?= e(t('cloud.connect', ['name' => $title])) ?></button>
     </form></details>
 <?php endforeach; ?>

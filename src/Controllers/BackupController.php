@@ -140,14 +140,22 @@ final class BackupController extends Controller
             $this->flash('error', t('cloud.e_folder'));
             return $this->to('/backups#targets');
         }
+        $client = [];
+        if ($type === 'gdrive') {
+            $client = CloudAuth::googleClient($this->req->str('client_id'), $this->req->str('client_secret'));
+            if ($client === null) {
+                $this->flash('error', t('cloud.e_client'));
+                return $this->to('/backups#targets');
+            }
+        }
         try {
-            $url = CloudAuth::start($type);
+            $url = CloudAuth::start($type, $client);
         } catch (\Throwable $e) {
             $this->flash('error', $e->getMessage());
             return $this->to('/backups#targets');
         }
         $_SESSION['cloud_pending'] = ['owner' => $owner, 'type' => $type, 'url' => $url, 'label' => mb_substr($this->req->str('label') ?: CloudAuth::TYPES[$type][1], 0, 80),
-            'path' => $path, 'crypt' => $crypt];
+            'path' => $path, 'crypt' => $crypt, 'client' => $client];
         return $this->to('/backups/cloud');
     }
 
@@ -168,7 +176,8 @@ final class BackupController extends Controller
         }
         try {
             $token = CloudAuth::finish($this->req->str('address'));
-            $cfg = ['label' => $p['label'], 'path' => $p['path'], 'token' => $token, 'crypt' => $p['crypt']];
+            // an own Google client must stay with the token: rclone refreshes the token with it
+            $cfg = ['label' => $p['label'], 'path' => $p['path'], 'token' => $token, 'crypt' => $p['crypt']] + ($p['client'] ?? []);
             if ($p['type'] === 'onedrive') {
                 $cfg += CloudAuth::oneDrive($token);
             }
