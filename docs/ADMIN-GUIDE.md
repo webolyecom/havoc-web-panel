@@ -112,6 +112,9 @@ browser ──HTTPS──> havoc-panel-nginx ──> havoc-panel-fpm (user: havo
 * A host name containing a dot is treated as fully qualified, a single label is relative to the zone, `@` is the zone apex.
 * Not included yet: DNSSEC, secondary/slave zones, NS records for sub-delegation, import/export of zone files.
 
+## Google Drive backup targets
+* Without an own OAuth client the panel signs in through rclone's built-in Google app; Google rate-limits its new sign-ins (`Error 403: rate_limit_exceeded`). The connect form takes the Client ID and secret of the user's own Google Cloud OAuth client: type "Desktop app" (rclone's loopback redirect `http://127.0.0.1:53682/` is accepted for that type), Google Drive API enabled, scope `drive.file`, consent screen published ("In production"; in "Testing" refresh tokens expire after 7 days). The client is passed to `rclone authorize` and kept in the target's encrypted config (`client_id`, `client_secret`), because token refreshes must use the client that issued the token.
+
 ## Running programs from PHP (per site)
 * Every site's PHP-FPM pool disables `exec, passthru, shell_exec, system, proc_open, popen, pcntl_exec, show_source, dl, symlink, link` (`php_admin_value`, cannot be changed by the site, nor by admin php.ini lines).
 * Site → Security → "Allow PHP to run programs" (admins, `domains.allow_exec`) leaves only `pcntl_exec, show_source, dl, symlink, link` disabled for that site and adds `env[PATH] = /usr/local/bin:/usr/bin:/bin` and `env[TMPDIR] = <home>/tmp` to its pool. Started programs run as the account (file permissions still separate accounts) but are not bound by `open_basedir`. Use it only for trusted, maintained sites (e.g. ffmpeg exports); otherwise prefer a cron job or an Application. Not carried over by a site transfer.

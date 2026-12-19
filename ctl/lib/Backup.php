@@ -110,6 +110,15 @@ final class Backup
             $conf = "[HV]\ntype = " . self::OAUTH[$type] . "\ntoken = " . json_encode($tok, JSON_UNESCAPED_SLASHES) . "\n";
             if ($type === 'gdrive') {
                 $conf .= "scope = drive.file\n";
+                $cid = (string)($t['client_id'] ?? '');
+                $csec = (string)($t['client_secret'] ?? '');
+                if ($cid !== '' || $csec !== '') {
+                    // the user's own Google app: the token can only be refreshed with the client that issued it
+                    if (!preg_match('/^[0-9]{6,20}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$/D', $cid) || !preg_match('/^[A-Za-z0-9_\-]{10,100}$/D', $csec)) {
+                        throw new \InvalidArgumentException('Invalid Google OAuth client');
+                    }
+                    $conf .= "client_id = $cid\nclient_secret = $csec\n";
+                }
             } elseif ($type === 'onedrive') {
                 $id = (string)($t['drive_id'] ?? '');
                 $dt = (string)($t['drive_type'] ?? '');
