@@ -61,7 +61,8 @@ final class BackupController extends Controller
     public function store(): Response
     {
         $owner = $this->ownerId();
-        BackupService::start($owner, $this->target($owner), $this->scope());
+        $target = $this->target($owner);
+        BackupService::start($owner, $target, $this->scope(), null, !$target || (bool)$this->req->post('keep_local'));
         Audit::log('backup.start', (string)$owner);
         $this->flash('success', t('backups.started'));
         return $this->to('/backups');
@@ -236,7 +237,7 @@ final class BackupController extends Controller
     {
         $owner = $this->ownerId();
         $freq = $this->req->str('frequency') === 'weekly' ? 'weekly' : 'daily';
-        DB::insert('backup_jobs', ['user_id' => $owner, 'target_id' => $this->target($owner), 'frequency' => $freq,
+        DB::insert('backup_jobs', ['user_id' => $owner, 'target_id' => $tgt = $this->target($owner), 'keep_local' => (int)(!$tgt || (bool)$this->req->post('keep_local')), 'frequency' => $freq,
             'keep' => max(1, min(60, (int)$this->req->post('keep', 7))), 'scope' => $this->scope()]);
         Audit::log('backup.job', $freq);
         $this->flash('success', t('common.saved'));

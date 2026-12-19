@@ -41,9 +41,10 @@ final class BackupService
     }
 
     /** Create the row and run the job detached (setsid) so the web request returns immediately. */
-    public static function start(int $userId, ?int $targetId, string $scope, ?int $jobId = null): int
+    public static function start(int $userId, ?int $targetId, string $scope, ?int $jobId = null, bool $keepLocal = true): int
     {
-        $id = DB::insert('backups', ['user_id' => $userId, 'target_id' => $targetId, 'scope' => $scope, 'status' => 'running', 'job_id' => $jobId]);
+        $id = DB::insert('backups', ['user_id' => $userId, 'target_id' => $targetId, 'scope' => $scope, 'status' => 'running', 'job_id' => $jobId,
+            'local' => $targetId ? (int)$keepLocal : 1]);
         self::spawn('backup:run', (string)$id);
         return $id;
     }
@@ -66,9 +67,11 @@ final class BackupService
         try {
             $r = Ctl::call('backup.create', ['account' => 'hv' . $b['user_id'], 'db_names' => self::dbNames((int)$b['user_id']),
                 'meili' => MeiliService::prefixesFor((int)$b['user_id']),
-                'files' => $b['scope'] !== 'db', 'db' => $b['scope'] !== 'files', 'target' => self::targetConfig($b['target_id'] ? (int)$b['target_id'] : null)], self::TIMEOUT);
+                'files' => $b['scope'] !== 'db', 'db' => $b['scope'] !== 'files', 'target' => self::targetConfig($b['target_id'] ? (int)$b['target_id'] : null),
+                'keep_local' => (bool)$b['local']], self::TIMEOUT);
             self::keepToken($b['target_id'] ? (int)$b['target_id'] : null, $r);
-            DB::update('backups', $id, ['status' => 'done', 'path' => $r['file'], 'size' => $r['size'], 'remote' => (int)$r['remote']]);
+            DB::update('backups', $id, ['status' => 'done', 'path' => $r['file'], 'size' => $r['size'], 'remote' => (int)$r['remote'],
+                'local' => (int)($r['local'] ?? true)]);
             Audit::log('backup.create', $r['file'], [], ['id' => $b['user_id'], 'username' => 'system']);
         } catch (\Throwable $e) {
             DB::update('backups', $id, ['status' => 'failed', 'note' => substr($e->getMessage(), 0, 500)]);
@@ -85,7 +88,8 @@ final class BackupService
         try {
             $r = Ctl::call('backup.restore', ['account' => 'hv' . $b['user_id'], 'file' => $b['path'], 'files' => $scope !== 'db', 'db' => $scope !== 'files',
                 'meili' => MeiliService::prefixesFor((int)$b['user_id']),
-                'db_names' => self::dbNames((int)$b['user_id']), 'target' => self::targetConfig($b['target_id'] ? (int)$b['target_id'] : null)], self::TIMEOUT);
+                'db_names' => self::dbNames((int)$b['user_id']), 'target' => self::targetConfig($b['target_id'] ? (int)$b['target_id'] : null),
+                'keep_local' => (bool)$b['local']], self::TIMEOUT);
             self::keepToken($b['target_id'] ? (int)$b['target_id'] : null, $r);
             DB::update('backups', $id, ['status' => 'done', 'note' => substr('restore: ' . implode('; ', $r['log'] ?? []), 0, 500)]);
         } catch (\Throwable $e) {
@@ -128,7 +132,8 @@ final class BackupService
                 continue;
             }
             DB::update('backup_jobs', (int)$j['id'], ['last_run' => gmdate('Y-m-d H:i:s')]);
-            $id = DB::insert('backups', ['user_id' => $j['user_id'], 'target_id' => $j['target_id'], 'scope' => $j['scope'], 'status' => 'running', 'job_id' => $j['id']]);
+            $id = DB::insert('backups', ['user_id' => $j['user_id'], 'target_id' => $j['target_id'], 'scope' => $j['scope'], 'status' => 'running', 'job_id' => $j['id'],
+                'local' => $j['target_id'] ? (int)$j['keep_local'] : 1]);
             self::run($id);
             // retention: keep the newest N successful runs of this job
             $old = DB::all("SELECT * FROM backups WHERE job_id = ? AND status = 'done' ORDER BY id DESC LIMIT -1 OFFSET ?", [$j['id'], max(1, (int)$j['keep'])]);

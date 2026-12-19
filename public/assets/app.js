@@ -122,6 +122,14 @@
     const old = b.textContent; b.textContent = '✓'; setTimeout(() => { b.textContent = old; }, 1500);
   }));
   document.querySelectorAll('[data-select-all]').forEach((f) => f.addEventListener('focus', () => f.select()));
+  // backups: "also keep a copy on this server" only applies when a remote target is chosen
+  document.querySelectorAll('[data-backup-target]').forEach((sel) => {
+    const box = sel.form && sel.form.querySelector('[data-keep-local]');
+    if (!box) return;
+    const sync = () => { box.hidden = sel.value === '0'; };
+    sel.addEventListener('change', sync);
+    sync();
+  });
   // transfer key: ticking a site switches to "selected sites", choosing "all sites" clears the ticks
   document.querySelectorAll('[data-scope-site]').forEach((c) => c.addEventListener('change', () => {
     const form = c.form;

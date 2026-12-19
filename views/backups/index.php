@@ -8,9 +8,27 @@ $ownerSel = function () use ($owners) {
     return $o . '</select></div>';
 };
 $targetSel = function () use ($targets) {
-    $o = '<div><label class="label">' . e(t('backups.target')) . '</label><select class="input" name="target_id"><option value="0">' . e(t('backups.local_only')) . '</option>';
+    $o = '<div><label class="label">' . e(t('backups.target')) . '</label><select class="input" name="target_id" data-backup-target><option value="0">' . e(t('backups.local_only')) . '</option>';
     foreach ($targets as $x) $o .= '<option value="' . (int)$x['id'] . '">' . e($x['label'] . ' (' . $x['type'] . ($x['username'] ? ' · ' . $x['username'] : '') . ')') . '</option>';
-    return $o . '</select></div>';
+    $o .= '</select></div>';
+    if ($targets) {
+        // only meaningful with a remote target; hidden (and ignored) for "this server only"
+        $o .= '<label class="flex items-start gap-2 text-sm" data-keep-local hidden><input type="checkbox" name="keep_local" value="1" checked class="mt-0.5"> <span>' . e(t('backups.keep_local'))
+            . '<span class="block text-xs text-slate-500">' . e(t('backups.keep_local_hint')) . '</span></span></label>';
+    }
+    return $o;
+};
+$tLabel = array_column($targets, 'label', 'id');
+/** Where a backup is (or is going): this server and/or the target's name. */
+$where = function (array $b) use ($tLabel): string {
+    $remote = $b['target_id'] ? ($tLabel[$b['target_id']] ?? t('backups.remote')) : null;
+    if ($b['status'] === 'running' && $remote) {
+        return t('backups.local') . ' → ' . $remote;
+    }
+    $parts = [];
+    if ($b['local'] ?? 1) $parts[] = t('backups.local');
+    if ($b['remote']) $parts[] = $remote ?? t('backups.remote');
+    return implode(' + ', $parts) ?: '—';
 };
 ?>
 <div <?= $busy ? 'data-autorefresh' : '' ?>></div>
@@ -37,7 +55,8 @@ $targetSel = function () use ($targets) {
     <button class="btn"><?= e(t('common.add')) ?></button>
     <?php foreach ($jobs as $j): ?>
       <div class="flex items-center justify-between border-t border-slate-100 pt-2 text-sm dark:border-slate-800">
-        <span><?= e($j['username']) ?> · <?= e(t('backups.' . $j['frequency'])) ?> · <?= e(t('backups.keep')) ?> <?= (int)$j['keep'] ?> · <?= e(t('backups.scope_' . $j['scope'])) ?></span>
+        <span><?= e($j['username']) ?> · <?= e(t('backups.' . $j['frequency'])) ?> · <?= e(t('backups.keep')) ?> <?= (int)$j['keep'] ?> · <?= e(t('backups.scope_' . $j['scope'])) ?>
+          · <?= e($j['target_id'] ? ($tLabel[$j['target_id']] ?? t('backups.remote')) . ($j['keep_local'] ? ' + ' . t('backups.local') : '') : t('backups.local_only')) ?></span>
         <span class="space-x-1">
           <button formaction="/backups/jobs/<?= (int)$j['id'] ?>/toggle" class="badge <?= $j['enabled'] ? 'badge-ok' : 'badge-warn' ?>"><?= e(t($j['enabled'] ? 'cron.on' : 'cron.off')) ?></button>
           <button formaction="/backups/jobs/<?= (int)$j['id'] ?>/delete" class="btn-ghost text-xs text-red-600"><?= e(t('common.delete')) ?></button></span></div>
@@ -52,7 +71,7 @@ $targetSel = function () use ($targets) {
   <?php foreach ($backups as $b): $ok = $b['status'] === 'done'; ?>
     <tr><td class="whitespace-nowrap"><?= e($b['created_at']) ?> <span class="text-xs text-slate-400">UTC</span></td><td><?= e($b['username']) ?></td>
       <td><?= e(t('backups.scope_' . $b['scope'])) ?></td><td><?= $b['size'] ? e(bytes((int)$b['size'])) : '—' ?></td>
-      <td><?= e(t('backups.local')) ?><?= $b['remote'] ? ' + ' . e(t('backups.remote')) : '' ?></td>
+      <td class="whitespace-nowrap"><?= e($where($b)) ?></td>
       <td><span class="badge <?= $ok ? 'badge-ok' : 'badge-warn' ?>"><?= e(t('backups.st_' . $b['status'])) ?></span>
         <?php if ($b['note']): ?><div class="mt-1 max-w-xs break-words text-xs text-slate-500"><?= e($b['note']) ?></div><?php endif; ?></td>
       <td class="whitespace-nowrap text-right">
