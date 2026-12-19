@@ -1,6 +1,10 @@
 <a href="/backups#targets" class="mb-2 inline-block text-sm text-slate-500 hover:text-brand">&larr; <?= e(t('nav.backups')) ?></a>
 <h1 class="h1"><?= e(t('cloud.connect', ['name' => $name])) ?></h1>
 <div class="card max-w-2xl space-y-5">
+  <?php if ($p['type'] === 'gdrive'): $cid = (string)($p['client']['client_id'] ?? ''); ?>
+  <p class="rounded-lg p-3 text-sm <?= $cid !== '' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300' ?>">
+    <?= $cid !== '' ? '✓ ' . e(t('cloud.using_own', ['id' => strtok($cid, '-') . '-…'])) : e(t('cloud.using_shared')) ?></p>
+  <?php endif; ?>
   <ol class="space-y-5 text-sm">
     <li class="flex gap-3"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-semibold text-white">1</span>
       <div class="space-y-2"><p><?= e(t('cloud.step1', ['name' => $name])) ?></p>

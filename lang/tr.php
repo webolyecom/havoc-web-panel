@@ -360,6 +360,8 @@ return [
     'addon.node_switch_btn' => 'Değiştir',
     'addon.node_switch_confirm' => 'Node.js şimdi bu sürüme geçirilsin mi? Uygulamaları yeni sürümle test edin.',
     'addon.node_usage' => 'node ve npm /usr/bin içindedir ve tüm hosting hesaplarının kullanımına açıktır (cron görevleri, derleme betikleri).',
+    'cloud.using_own' => 'Kendi Google uygulamanız kullanılıyor (Client ID :id). Aşağıdaki adımları tamamladığınızda bağlantıyla birlikte kaydedilir.',
+    'cloud.using_shared' => 'rclone\'un ortak Google uygulaması kullanılıyor. Google "rate_limit_exceeded" hatası verirse geri dönüp "Kendi Google uygulamanı kullan" bölümünü doldurun.',
     'cloud.own_client' => 'Kendi Google uygulamanı kullan',
     'cloud.own_client_rec' => 'önerilir',
     'cloud.own_client_why' => 'Bu doldurulmazsa panel, dünyadaki tüm rclone kullanıcılarının ortak kullandığı rclone Google uygulamasıyla oturum açar. Google bu uygulamanın yeni oturum açmalarını sınırlar, bu yüzden "Hata 403: rate_limit_exceeded" görebilirsiniz. Kendi uygulamanızda (ücretsiz) böyle ortak bir sınır yoktur. Secret bu hedefle birlikte şifreli saklanır.',
