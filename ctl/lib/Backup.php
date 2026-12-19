@@ -203,7 +203,25 @@ final class Backup
             Sys::write($conf, $r['conf'], 0600);
         }
         try {
-            $map = fn($a) => match ($a) { '@BASE' => $r['base'], '@ROOT' => $r['root'] ?? $r['base'], default => $a };
+            // @BASE / @ROOT, alone or as the start of a path ("@BASE/<file>"), stand for the target. Before 0.13.3 only the bare
+            // placeholder was replaced, so "@BASE/<file>" reached rclone as a local path: uploads landed in an "@BASE" folder
+            // in the helper's working directory instead of on the target.
+            $map = static function (string $a) use ($r): string {
+                foreach (['@BASE' => $r['base'], '@ROOT' => $r['root'] ?? $r['base']] as $k => $v) {
+                    if ($a === $k) {
+                        return $v;
+                    }
+                    if (str_starts_with($a, $k . '/')) {
+                        $rest = substr($a, strlen($k) + 1);
+                        // "HV:" (the remote's root) + "file" stays relative; never "HV:/file" (absolute on SFTP/FTP)
+                        return str_ends_with($v, ':') ? $v . $rest : rtrim($v, '/') . '/' . $rest;
+                    }
+                }
+                if (str_starts_with($a, '@')) {
+                    throw new \LogicException('Unmapped rclone placeholder');
+                }
+                return $a;
+            };
             return Sys::ok(['rclone', '--config', $conf, '--contimeout', '20s', '--low-level-retries', '3', ...array_map($map, $args)], null, $timeout, $r['env']);
         } finally {
             if ($conf !== '/dev/null') {
@@ -336,11 +354,18 @@ final class Backup
         chmod($out, 0640);
         chgrp($out, $acct);
         $remote = false;
+        $local = true;
+        $size = (int)filesize($out);
         if (!empty($a['target']) && is_array($a['target'])) {
             self::rclone($a['target'], ['copyto', $out, '@BASE/' . $name]);
             $remote = true;
+            if (array_key_exists('keep_local', $a) && !$a['keep_local']) {
+                // uploaded: no copy on this server (a restore downloads it again)
+                @unlink($out);
+                $local = false;
+            }
         }
-        return self::withToken(['file' => $name, 'size' => (int)filesize($out), 'remote' => $remote]);
+        return self::withToken(['file' => $name, 'size' => $size, 'remote' => $remote, 'local' => $local]);
     }
 
     public static function restore(array $a): array
@@ -348,83 +373,91 @@ final class Backup
         [$acct, $pw] = self::account((string)($a['account'] ?? ''));
         $name = self::file($acct, $a['file'] ?? '');
         $path = self::DIR . "/$acct/$name";
+        $downloaded = false;
         if (!is_file($path)) {
             if (empty($a['target']) || !is_array($a['target'])) {
                 throw new \RuntimeException('Backup file not found');
             }
             is_dir(dirname($path)) || mkdir(dirname($path), 0750);
             self::rclone($a['target'], ['copyto', '@BASE/' . $name, $path]);
+            $downloaded = true;
             chmod($path, 0640);
             chgrp($path, $acct);
         }
-        $tar = self::bin('/usr/bin/tar', '/bin/tar');
-        $as = self::asUser($pw);
-        $log = [];
-        if (!empty($a['files'])) {
-            [$c, $e] = Sys::runIO([...$as, $tar, '-xzf', $path, '-C', "/home/$acct", '--no-same-owner', 'domains'], null, null);
-            $log[] = $c <= 1 ? 'files restored' : 'files: ' . $e;
-        }
-        if (!empty($a['db'])) {
-            $client = self::bin('/usr/bin/mariadb', '/usr/bin/mysql');
-            foreach (array_slice((array)($a['db_names'] ?? []), 0, 100) as $n) {
-                if (!is_string($n) || !preg_match('/^' . $acct . '_[a-z0-9_]{1,16}$/D', $n)) {
-                    throw new \InvalidArgumentException('Invalid database name');
-                }
-                // is it in the archive? (db/ comes first, so tar stops early)
-                [$c, $lst] = Sys::run([...$as, $tar, '-tzf', $path, '--occurrence=1', "db/$n.sql"], null, 600);
-                if ($c !== 0 || trim($lst) !== "db/$n.sql") {
-                    $log[] = "$n: not in archive";
-                    continue;
-                }
-                // imported as the database's own user, so triggers, views and routines are owned by it and keep working
-                // (their DEFINER clauses are dropped: only SUPER may set another one). Its password is set to a temporary
-                // one for the import and the original hash is put back afterwards. Without a usable hash (e.g. the user
-                // is missing) a throw-away user that can only reach this database does the import.
-                [$c, $o] = Sys::run([$client, '--batch', '-N', '-e', "SHOW CREATE USER `$n`@`localhost`"]);
-                $hash = $c === 0 && preg_match("/IDENTIFIED BY PASSWORD '(\\*[0-9A-F]{40})'/", $o, $m) ? $m[1] : null;
-                $p = bin2hex(random_bytes(12));
-                if ($hash) {
-                    $u = $n;
-                    self::sql("ALTER USER `$n`@`localhost` IDENTIFIED BY '$p';\nFLUSH PRIVILEGES;\n");
-                } else {
-                    $u = 'hvr' . bin2hex(random_bytes(5));
-                    $g = str_replace('_', '\\_', $n);
-                    self::sql("CREATE USER '$u'@'localhost' IDENTIFIED BY '$p';\nGRANT ALL PRIVILEGES ON `$g`.* TO '$u'@'localhost';\nFLUSH PRIVILEGES;\n");
-                }
-                try {
-                    // the whole pipeline runs as the tenant: root never reads a file the tenant could swap
-                    $sh = 'set -o pipefail; "$1" -xzOf "$2" --occurrence=1 "db/$3.sql" | sed -E \'s/ DEFINER=`[^`]{1,80}`@`[^`]{1,255}`//g\' | "$4" -u "$5" "$3"';
-                    [$c, $e] = Sys::runIO([...$as, '/bin/bash', '-c', $sh, 'restore', $tar, $path, $n, $client, $u], null, null, ['MYSQL_PWD' => $p]);
-                    $log[] = $c === 0 ? "$n restored" : "$n: " . mb_substr(trim($e), 0, 400);
-                } finally {
-                    self::sql($hash
-                        ? "ALTER USER `$n`@`localhost` IDENTIFIED BY PASSWORD '$hash';\nFLUSH PRIVILEGES;\n"
-                        : "DROP USER IF EXISTS '$u'@'localhost';\nFLUSH PRIVILEGES;\n");
-                }
+        try {
+            $tar = self::bin('/usr/bin/tar', '/bin/tar');
+            $as = self::asUser($pw);
+            $log = [];
+            if (!empty($a['files'])) {
+                [$c, $e] = Sys::runIO([...$as, $tar, '-xzf', $path, '-C', "/home/$acct", '--no-same-owner', 'domains'], null, null);
+                $log[] = $c <= 1 ? 'files restored' : 'files: ' . $e;
             }
-        }
-        if (!empty($a['db']) && !empty($a['meili'])) {
-            $w = self::tmp($pw);
-            try {
-                [$c] = Sys::runIO([...$as, $tar, '-xzf', $path, '-C', $w, 'meili'], null, null);
-                if (is_dir("$w/meili") && !is_link("$w/meili")) {
-                    $safe = MeiliSites::lockIn("$w/meili");
-                    $w2 = dirname($safe);
-                    foreach (array_slice((array)$a['meili'], 0, 100) as $prefix) {
-                        try {
-                            $n = count(MeiliSites::import($safe, (string)$prefix, (string)$prefix));
-                            $n && $log[] = "search: $n index(es) restored";
-                        } catch (\Throwable $e) {
-                            $log[] = 'search: ' . $e->getMessage();
-                        }
+            if (!empty($a['db'])) {
+                $client = self::bin('/usr/bin/mariadb', '/usr/bin/mysql');
+                foreach (array_slice((array)($a['db_names'] ?? []), 0, 100) as $n) {
+                    if (!is_string($n) || !preg_match('/^' . $acct . '_[a-z0-9_]{1,16}$/D', $n)) {
+                        throw new \InvalidArgumentException('Invalid database name');
                     }
-                    Sys::run(['rm', '-rf', '--', $w2]);
+                    // is it in the archive? (db/ comes first, so tar stops early)
+                    [$c, $lst] = Sys::run([...$as, $tar, '-tzf', $path, '--occurrence=1', "db/$n.sql"], null, 600);
+                    if ($c !== 0 || trim($lst) !== "db/$n.sql") {
+                        $log[] = "$n: not in archive";
+                        continue;
+                    }
+                    // imported as the database's own user, so triggers, views and routines are owned by it and keep working
+                    // (their DEFINER clauses are dropped: only SUPER may set another one). Its password is set to a temporary
+                    // one for the import and the original hash is put back afterwards. Without a usable hash (e.g. the user
+                    // is missing) a throw-away user that can only reach this database does the import.
+                    [$c, $o] = Sys::run([$client, '--batch', '-N', '-e', "SHOW CREATE USER `$n`@`localhost`"]);
+                    $hash = $c === 0 && preg_match("/IDENTIFIED BY PASSWORD '(\\*[0-9A-F]{40})'/", $o, $m) ? $m[1] : null;
+                    $p = bin2hex(random_bytes(12));
+                    if ($hash) {
+                        $u = $n;
+                        self::sql("ALTER USER `$n`@`localhost` IDENTIFIED BY '$p';\nFLUSH PRIVILEGES;\n");
+                    } else {
+                        $u = 'hvr' . bin2hex(random_bytes(5));
+                        $g = str_replace('_', '\\_', $n);
+                        self::sql("CREATE USER '$u'@'localhost' IDENTIFIED BY '$p';\nGRANT ALL PRIVILEGES ON `$g`.* TO '$u'@'localhost';\nFLUSH PRIVILEGES;\n");
+                    }
+                    try {
+                        // the whole pipeline runs as the tenant: root never reads a file the tenant could swap
+                        $sh = 'set -o pipefail; "$1" -xzOf "$2" --occurrence=1 "db/$3.sql" | sed -E \'s/ DEFINER=`[^`]{1,80}`@`[^`]{1,255}`//g\' | "$4" -u "$5" "$3"';
+                        [$c, $e] = Sys::runIO([...$as, '/bin/bash', '-c', $sh, 'restore', $tar, $path, $n, $client, $u], null, null, ['MYSQL_PWD' => $p]);
+                        $log[] = $c === 0 ? "$n restored" : "$n: " . mb_substr(trim($e), 0, 400);
+                    } finally {
+                        self::sql($hash
+                            ? "ALTER USER `$n`@`localhost` IDENTIFIED BY PASSWORD '$hash';\nFLUSH PRIVILEGES;\n"
+                            : "DROP USER IF EXISTS '$u'@'localhost';\nFLUSH PRIVILEGES;\n");
+                    }
                 }
-            } finally {
-                self::cleanup($w);
+            }
+            if (!empty($a['db']) && !empty($a['meili'])) {
+                $w = self::tmp($pw);
+                try {
+                    [$c] = Sys::runIO([...$as, $tar, '-xzf', $path, '-C', $w, 'meili'], null, null);
+                    if (is_dir("$w/meili") && !is_link("$w/meili")) {
+                        $safe = MeiliSites::lockIn("$w/meili");
+                        $w2 = dirname($safe);
+                        foreach (array_slice((array)$a['meili'], 0, 100) as $prefix) {
+                            try {
+                                $n = count(MeiliSites::import($safe, (string)$prefix, (string)$prefix));
+                                $n && $log[] = "search: $n index(es) restored";
+                            } catch (\Throwable $e) {
+                                $log[] = 'search: ' . $e->getMessage();
+                            }
+                        }
+                        Sys::run(['rm', '-rf', '--', $w2]);
+                    }
+                } finally {
+                    self::cleanup($w);
+                }
+            }
+            return self::withToken(['log' => $log]);
+        } finally {
+            if ($downloaded && array_key_exists('keep_local', $a) && !$a['keep_local']) {
+                @unlink($path);                                         // remote-only backup: do not leave the download here
             }
         }
-        return self::withToken(['log' => $log]);
     }
 
     public static function delete(array $a): array

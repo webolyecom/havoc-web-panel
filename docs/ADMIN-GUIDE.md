@@ -112,6 +112,10 @@ browser ──HTTPS──> havoc-panel-nginx ──> havoc-panel-fpm (user: havo
 * A host name containing a dot is treated as fully qualified, a single label is relative to the zone, `@` is the zone apex.
 * Not included yet: DNSSEC, secondary/slave zones, NS records for sub-delegation, import/export of zone files.
 
+## Remote backup copies
+* Archives are built in `/var/backups/havoc/<account>/` and, with a target, uploaded by rclone (`@BASE/<file>` → the target's folder). With "Also keep a copy on this server" off (`backups.local = 0`, `backup_jobs.keep_local = 0`) the local archive is deleted after a successful upload; restore downloads it into the same place and deletes it again afterwards. Removing a target from the panel leaves such backups without a way to restore them from the panel (the files stay on the target).
+* Before 0.13.3 every upload went to a local `@BASE` folder in the helper's working directory instead of the target (path placeholder not mapped). `install/upgrade.sh` removes `/@BASE`, `/root/@BASE`, `/opt/havoc/@BASE`, `/opt/havoc/public/@BASE` and the `/opt/havoc.old` ones when they hold only `hv*-*.tar.gz`; migration 019 sets `backups.remote = 0` for all earlier backups.
+
 ## Google Drive backup targets
 * Without an own OAuth client the panel signs in through rclone's built-in Google app; Google rate-limits its new sign-ins (`Error 403: rate_limit_exceeded`). The connect form takes the Client ID and secret of the user's own Google Cloud OAuth client: type "Desktop app" (rclone's loopback redirect `http://127.0.0.1:53682/` is accepted for that type), Google Drive API enabled, scope `drive.file`, consent screen published ("In production"; in "Testing" refresh tokens expire after 7 days). The client is passed to `rclone authorize` and kept in the target's encrypted config (`client_id`, `client_secret`), because token refreshes must use the client that issued the token.
 

@@ -113,6 +113,22 @@ log "Panel host name on port 443 (Claude connector)"
 log "Rewriting cron tables"
 runuser -u havoc -- php /opt/havoc/bin/havoc cron:sync || true
 
+log "Backup copies left by the remote-upload bug (before 0.13.3)"
+# uploads to a remote target were written into an "@BASE" folder in the helper's working directory (usually /) instead of
+# the target; remove such folders when they hold nothing but backup archives
+found=0
+for d in /@BASE /root/@BASE /opt/havoc/@BASE /opt/havoc/public/@BASE /opt/havoc.old/@BASE /opt/havoc.old/public/@BASE; do
+  [ -d "$d" ] && [ ! -L "$d" ] || continue
+  found=1
+  if [ -z "$(find "$d" -mindepth 1 ! -name 'hv*-*.tar.gz' -print -quit)" ]; then
+    sz=$(du -sh "$d" | cut -f1); rm -rf -- "$d"
+    echo "Removed $d ($sz): copies of backups that never reached the remote target."
+  else
+    echo "Note: $d also holds other files; left in place."
+  fi
+done
+[ "$found" = 1 ] || echo "None."
+
 if dpkg-query -W -f='${Status}' elasticsearch 2>/dev/null | grep -q 'install ok installed'; then
   echo -e "\n\033[1;33mNote:\033[0m Elasticsearch is still installed but no longer managed by the panel. To remove it:"
   echo "  systemctl disable --now elasticsearch && apt-get purge -y elasticsearch"

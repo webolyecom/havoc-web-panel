@@ -2,6 +2,14 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.13.3] – 2026-12-20
+### Fixed
+- **Backups never reached the remote target** (Google Drive, OneDrive, Dropbox, S3, FTP, SFTP). Only the bare `@BASE` placeholder was replaced by the target, but uploads, downloads and deletions used `@BASE/<file>`, which rclone took for a local path: every "uploaded" archive was copied into an `@BASE` folder in the helper's working directory (usually `/@BASE`) instead. Placeholders are now mapped as path prefixes too (an unmapped one is an error), and the connection test was unaffected, which is why targets looked fine. The upgrade removes those `@BASE` folders when they hold nothing but backup archives, and marks existing backups as not on the remote target (they never were).
+
+### Added
+- **Remote-only backups:** with a remote target, "Also keep a copy on this server" can be switched off (backup now and scheduled backups). The archive is deleted here after the upload; a restore downloads it again and removes the download afterwards.
+- The backup list's location column names the target ("Local + Google Drive", "Google Drive", "Local → Google Drive" while running), and scheduled backups show their target.
+
 ## [0.13.2] – 2026-12-20
 ### Changed
 - Google Drive connect page says whether your own Google app (Client ID) or rclone's shared app is used, and that the Client ID/secret are saved once the steps are finished; there is no separate save step.
