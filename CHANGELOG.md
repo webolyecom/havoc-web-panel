@@ -2,6 +2,10 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.13.2] – 2026-12-20
+### Changed
+- Google Drive connect page says whether your own Google app (Client ID) or rclone's shared app is used, and that the Client ID/secret are saved once the steps are finished; there is no separate save step.
+
 ## [0.13.1] – 2026-12-19
 ### Fixed
 - **Google Drive: "Error 403: rate_limit_exceeded" when connecting.** The panel signed in through rclone's built-in Google app, which all rclone users share and whose new sign-ins Google rate-limits. The Google Drive form now has "Use your own Google app" (Client ID + Client secret of a free Google Cloud "Desktop app" client, with step-by-step instructions). The client is used for the sign-in and stored encrypted with the target, since rclone refreshes the token with it. Left empty, the shared app is used as before.

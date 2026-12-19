@@ -360,6 +360,8 @@ return [
     'addon.node_switch_btn' => 'Switch',
     'addon.node_switch_confirm' => 'Switch Node.js to this version now? Applications should be tested with the new version.',
     'addon.node_usage' => 'node and npm are in /usr/bin and available to every hosting account (cron jobs, build scripts).',
+    'cloud.using_own' => 'Your own Google app is used (Client ID :id). It is saved with the connection once you finish the steps below.',
+    'cloud.using_shared' => 'rclone\'s shared Google app is used. If Google shows "rate_limit_exceeded", go back and fill in your own app under "Use your own Google app".',
     'cloud.own_client' => 'Use your own Google app',
     'cloud.own_client_rec' => 'recommended',
     'cloud.own_client_why' => 'Without it the panel signs in through rclone\'s Google app, which every rclone user in the world shares; Google limits its new sign-ins, so you may see "Error 403: rate_limit_exceeded". Your own app (free) has no such shared limit. The secret is stored encrypted with this target.',
