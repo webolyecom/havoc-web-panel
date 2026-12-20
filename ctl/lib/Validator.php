@@ -11,6 +11,7 @@ final class Validator
     public const SERVICES = [
         'nginx', 'lshttpd', 'lsws', 'mariadb', 'redis-server', 'meilisearch', 'memcached', 'proftpd', 'pure-ftpd',
         'bind9', 'named', 'cron', 'fail2ban', 'ufw', 'csf', 'lfd', 'havoc-panel-nginx', 'havoc-panel-fpm', 'postgresql',
+        'wg-quick@havoc0',
     ];
     public const PROTECTED_SERVICES = ['havoc-panel-nginx', 'havoc-panel-fpm'];   // restart only, never stop
 

@@ -8,6 +8,7 @@ $meta = [
     'nodejs'      => ['Node.js', 'hexagon', 'addon.d_nodejs'],
     'postgresql'  => ['PostgreSQL', 'db', 'addon.d_postgresql'],
     'ffmpeg'      => ['FFmpeg', 'film', 'addon.d_ffmpeg'],
+    'wireguard'   => ['WireGuard VPN', 'vpn', 'addon.d_wireguard'],
 ];
 ?>
 <h1 class="h1"><?= e(t('nav.addons_all')) ?></h1>

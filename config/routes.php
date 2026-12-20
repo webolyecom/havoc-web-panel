@@ -158,6 +158,10 @@ return static function (Router $r): void {
     $r->post('/addons/fail2ban/{op}', [AddonController::class, 'f2bBan'], ['admin']);
     $r->post('/addons/nodejs/globals', [AddonController::class, 'nodeGlobals'], ['admin']);
     $r->post('/addons/postgresql/settings', [AddonController::class, 'pgSave'], ['admin']);
+    $r->post('/addons/wireguard/devices', [AddonController::class, 'wgAdd'], ['admin']);
+    $r->post('/addons/wireguard/devices/{id}/delete', [AddonController::class, 'wgDelete'], ['admin']);
+    $r->get('/addons/wireguard/devices/{id}/conf', [AddonController::class, 'wgConf'], ['admin']);
+    $r->post('/addons/wireguard/endpoint', [AddonController::class, 'wgEndpoint'], ['admin']);
     $r->post('/addons/postgresql/db', [AddonController::class, 'pgDbCreate'], ['admin']);
     $r->post('/addons/postgresql/db/{db}/password', [AddonController::class, 'pgDbPassword'], ['admin']);
     $r->post('/addons/postgresql/db/{db}/drop', [AddonController::class, 'pgDbDrop'], ['admin']);
