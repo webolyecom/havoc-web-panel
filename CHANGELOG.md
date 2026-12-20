@@ -2,6 +2,15 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.14.0] – 2026-12-20
+### Added
+- **WireGuard VPN add-on** (Add-ons → WireGuard VPN): your own VPN through the server, for phones and computers (e.g. to reach sites blocked on your network).
+  - One-click install in the background: `wireguard-tools` + `qrencode`, server key, interface `havoc0` (10.66.0.0/24, UDP 51820), IP forwarding, UDP 51820 opened in ufw, `wg-quick@havoc0` enabled. Stops with a clear message on a kernel without WireGuard (container VPS).
+  - Devices: add by name; each gets its own key pair (made in the panel with sodium, the private key stored encrypted) and address. A QR code for the phone apps and a `.conf` file for the desktop apps, with setup steps. Devices send all traffic through the server (`AllowedIPs = 0.0.0.0/0, ::/0`, IPv6 blocked rather than leaked) and use 1.1.1.1 as DNS. Delete a device and its key stops working at once; changes are applied live without dropping the other devices.
+  - The list shows each device's last connection and traffic. Optional server address for the configurations (IP or host name).
+  - Firewall: NAT for the VPN network, devices cannot reach one another, MSS clamping; rules are added and removed with the interface, in front of ufw's chains. The server's private key never leaves `/etc/wireguard`.
+  - Listed in System updates → Software and in the menu.
+
 ## [0.13.3] – 2026-12-20
 ### Fixed
 - **Backups never reached the remote target** (Google Drive, OneDrive, Dropbox, S3, FTP, SFTP). Only the bare `@BASE` placeholder was replaced by the target, but uploads, downloads and deletions used `@BASE/<file>`, which rclone took for a local path: every "uploaded" archive was copied into an `@BASE` folder in the helper's working directory (usually `/@BASE`) instead. Placeholders are now mapped as path prefixes too (an unmapped one is an error), and the connection test was unaffected, which is why targets looked fine. The upgrade removes those `@BASE` folders when they hold nothing but backup archives, and marks existing backups as not on the remote target (they never were).

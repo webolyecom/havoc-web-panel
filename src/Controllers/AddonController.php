@@ -4,16 +4,18 @@ declare(strict_types=1);
 namespace Havoc\Controllers;
 
 use Havoc\Core\{Audit, Ctl, Response};
+use Havoc\Services\WireGuardService;
 
 /**
- * Admin-only: optional server add-ons (Redis, Meilisearch, Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg): overview, one page per
+ * Admin-only: optional server add-ons (Redis, Meilisearch, Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg, WireGuard): overview, one page per
  * add-on, install / uninstall in the background and their settings. Redis and Meilisearch settings stay in
  * StackController; everything is a shared, server-wide service.
  */
 final class AddonController extends Controller
 {
-    public const ADDONS = ['redis', 'meilisearch', 'memcached', 'fail2ban', 'nodejs', 'postgresql', 'ffmpeg'];
-    private const SERVICES = ['redis' => 'redis-server', 'meilisearch' => 'meilisearch', 'memcached' => 'memcached', 'fail2ban' => 'fail2ban', 'postgresql' => 'postgresql'];
+    public const ADDONS = ['redis', 'meilisearch', 'memcached', 'fail2ban', 'nodejs', 'postgresql', 'ffmpeg', 'wireguard'];
+    private const SERVICES = ['redis' => 'redis-server', 'meilisearch' => 'meilisearch', 'memcached' => 'memcached', 'fail2ban' => 'fail2ban', 'postgresql' => 'postgresql',
+        'wireguard' => 'wg-quick@havoc0'];
     public const POLICIES = ['noeviction', 'allkeys-lru', 'allkeys-lfu', 'volatile-lru', 'volatile-lfu', 'allkeys-random', 'volatile-random', 'volatile-ttl'];
 
     private function call(string $action, array $args = [], int $timeout = 120): ?array
@@ -47,7 +49,89 @@ final class AddonController extends Controller
             'meilisearch' => $this->call('meili.status'),
             default       => $this->call('addon.status', ['name' => $n]),
         } ?? [];
-        return view('addons/show', ['name' => $n, 'st' => $data, 'secret' => $secret, 'policies' => self::POLICIES, 'myIp' => $this->req->ip()]);
+        $wg = [];
+        if ($n === 'wireguard') {
+            $wg = $this->wgData($data);
+        }
+        return view('addons/show', ['name' => $n, 'st' => $data, 'secret' => $secret, 'policies' => self::POLICIES, 'myIp' => $this->req->ip(), 'wg' => $wg]);
+    }
+
+    // ---- WireGuard ----------------------------------------------------------------------------------------------
+
+    /** Devices, endpoint and (on request) one device's QR code; puts the interface back in line with the database. */
+    private function wgData(array $st): array
+    {
+        $peers = WireGuardService::peers();
+        if (!empty($st['installed']) && !in_array($st['job'] ?? '', ['active', 'activating'], true)) {
+            $want = array_column($peers, 'public_key');
+            $have = (array)($st['conf_peers'] ?? []);
+            sort($want);
+            sort($have);
+            if ($want !== $have) {
+                // e.g. after a reinstall: the interface was written without the devices the panel knows
+                try {
+                    WireGuardService::sync();
+                } catch (\Throwable $e) {
+                    $this->flash('error', $e->getMessage());
+                }
+            }
+        }
+        $qr = null;
+        $qid = (int)($_GET['device'] ?? 0);
+        if ($qid && ($conf = WireGuardService::config($qid, (string)($st['public_key'] ?? '')))) {
+            $svg = $this->call('wg.qr', ['text' => $conf])['svg'] ?? '';
+            $qr = ['id' => $qid, 'conf' => $conf, 'svg' => $svg !== '' ? 'data:image/svg+xml;base64,' . base64_encode($svg) : ''];
+            Audit::log('wireguard.device_show', (string)$qid);
+        }
+        return ['peers' => $peers, 'endpoint' => WireGuardService::endpoint(), 'endpoint_set' => \Havoc\Core\Settings::get('wg.endpoint') !== '', 'qr' => $qr];
+    }
+
+    public function wgAdd(): Response
+    {
+        try {
+            $id = WireGuardService::add($this->req->str('name'), $this->user());
+            $this->flash('success', t('wg.added'));
+            return $this->to('/addons/wireguard?device=' . $id . '#device');
+        } catch (\Throwable $e) {
+            $this->flash('error', $e->getMessage());
+            return $this->to('/addons/wireguard');
+        }
+    }
+
+    public function wgDelete(): Response
+    {
+        try {
+            WireGuardService::remove((int)$this->param('id'), $this->user());
+            $this->flash('success', t('wg.deleted'));
+        } catch (\Throwable $e) {
+            $this->flash('error', $e->getMessage());
+        }
+        return $this->to('/addons/wireguard');
+    }
+
+    public function wgEndpoint(): Response
+    {
+        try {
+            WireGuardService::setEndpoint($this->req->str('endpoint'));
+            $this->flash('success', t('common.saved'));
+        } catch (\Throwable $e) {
+            $this->flash('error', $e->getMessage());
+        }
+        return $this->to('/addons/wireguard');
+    }
+
+    /** The device's .conf file, for the desktop apps. */
+    public function wgConf(): Response
+    {
+        $id = (int)$this->param('id');
+        $st = $this->call('addon.status', ['name' => 'wireguard']) ?? [];
+        $conf = WireGuardService::config($id, (string)($st['public_key'] ?? ''));
+        if ($conf === null) {
+            $this->abort(404);
+        }
+        Audit::log('wireguard.device_download', (string)$id);
+        return new Response($conf, 200, ['Content-Type' => 'application/octet-stream', 'Cache-Control' => 'no-store',
+            'Content-Disposition' => 'attachment; filename="' . WireGuardService::fileName($id) . '"', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function install(): Response

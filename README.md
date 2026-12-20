@@ -10,7 +10,7 @@ Manage websites, PHP versions, SSL, databases, files, backups, DNS, FTP/SFTP, fi
 from one clean interface, or simply ask Claude to do it. No license fees, ever.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-0b7fa0.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.13.3-0b7fa0.svg)
+![Version](https://img.shields.io/badge/version-0.14.0-0b7fa0.svg)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777bb4.svg)
 ![Debian](https://img.shields.io/badge/Debian-12%20%7C%2013-a81d33.svg)
 ![Status](https://img.shields.io/badge/status-beta-f59e0b.svg)
@@ -94,6 +94,7 @@ Contributions back to the project are very welcome, but never required.
 - **Memcached**: cache size, connections, statistics, empty cache, PHP extension
 - **PostgreSQL**: one-click install next to MariaDB (localhost only), databases each with their own owner and generated password (shown once, with a connection URL), new password, delete with typed confirmation, memory and connection settings with automatic rollback, PHP extension (pgsql, pdo_pgsql)
 - **Run programs from PHP, per site** (admin opt-in under Site → Security): for sites that call ffmpeg, ImageMagick and the like during a web request; disabled for every other site
+- **WireGuard VPN**: your own VPN through the server for phones and computers; devices added by name, QR code or config file, last connection and traffic per device
 - **FFmpeg**: one-click install with the common codecs (H.264, H.265, VP9, AV1, AAC, MP3, Opus, WebP), encoder check and ready-to-use cron examples for thumbnails and MP4 conversion
 - **Fail2ban**: protects SSH/SFTP, FTP and the panel login; rules, whitelist, ban / unban from the panel
 - **Node.js**: 22 / 24 / 26 LTS from NodeSource, version switch, pm2 / yarn / pnpm

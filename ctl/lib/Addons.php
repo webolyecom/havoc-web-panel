@@ -4,13 +4,13 @@ declare(strict_types=1);
 namespace Havoc\Ctl;
 
 /**
- * Optional add-ons installed on demand: Memcached, Fail2ban, Node.js, PostgreSQL and FFmpeg (Redis and Meilisearch
+ * Optional add-ons installed on demand: Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg and WireGuard (Redis and Meilisearch
  * live in Stack). Installing and removing runs in the background (bin/havoc-addon-job through systemd-run); settings are
  * applied here.
  */
 final class Addons
 {
-    public const NAMES = ['memcached', 'fail2ban', 'nodejs', 'postgresql', 'ffmpeg'];
+    public const NAMES = ['memcached', 'fail2ban', 'nodejs', 'postgresql', 'ffmpeg', 'wireguard'];
     public const NODE_MAJORS = ['22', '24', '26'];
     public const NODE_GLOBALS = ['pm2', 'yarn', 'pnpm'];
     private const JOB = '/opt/havoc/bin/havoc-addon-job';
@@ -55,6 +55,7 @@ final class Addons
             'nodejs'     => self::nodeStatus(),
             'postgresql' => self::pgStatus(),
             'ffmpeg'     => self::ffmpegStatus(),
+            'wireguard'  => WireGuard::status(),
         };
     }
 
@@ -64,8 +65,13 @@ final class Addons
         $out = [];
         foreach (['redis' => ['redis-server', 'redis-server', 'havoc-redis-job'], 'meilisearch' => [null, 'meilisearch', 'havoc-meili-install'],
                   'memcached' => ['memcached', 'memcached', 'havoc-addon-memcached'], 'fail2ban' => ['fail2ban', 'fail2ban', 'havoc-addon-fail2ban'],
-                  'nodejs' => ['nodejs', null, 'havoc-addon-nodejs'], 'ffmpeg' => ['ffmpeg', null, 'havoc-addon-ffmpeg']] as $k => [$pkg, $svc, $unit]) {
-            $installed = $pkg ? self::pkgInstalled($pkg) : (is_file('/usr/local/bin/meilisearch') && is_file('/etc/systemd/system/meilisearch.service'));
+                  'nodejs' => ['nodejs', null, 'havoc-addon-nodejs'], 'ffmpeg' => ['ffmpeg', null, 'havoc-addon-ffmpeg'],
+                  'wireguard' => [null, WireGuard::UNIT, 'havoc-addon-wireguard']] as $k => [$pkg, $svc, $unit]) {
+            $installed = match (true) {
+                $k === 'wireguard' => WireGuard::installed(),
+                $pkg !== null      => self::pkgInstalled($pkg),
+                default            => is_file('/usr/local/bin/meilisearch') && is_file('/etc/systemd/system/meilisearch.service'),
+            };
             [$job] = Stack::job($unit);
             $active = $svc && $installed ? Stack::state($svc)['active'] : '';
             $version = '';

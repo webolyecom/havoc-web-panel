@@ -1,11 +1,12 @@
 #!/bin/bash
-# Installs, changes or removes the optional add-ons Memcached, Fail2ban, Node.js, PostgreSQL and FFmpeg.
+# Installs, changes or removes the optional add-ons Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg and WireGuard.
 # Started by `havocctl addon.*` through systemd-run (unit havoc-addon-<name>), so the output goes to the journal.
 #   havoc-addon-job memcached install|remove|purge
 #   havoc-addon-job fail2ban  install|remove|purge
 #   havoc-addon-job nodejs    install <major> [global packages...] | remove | purge | globals [packages...]
 #   havoc-addon-job postgresql install|remove|purge   (purge also deletes every database)
 #   havoc-addon-job ffmpeg    install|remove|purge
+#   havoc-addon-job wireguard install|remove|purge
 set -euo pipefail
 umask 022
 export DEBIAN_FRONTEND=noninteractive
@@ -172,5 +173,40 @@ ffmpeg:remove|ffmpeg:purge)
   if [ "$op" = purge ]; then "${APT[@]}" purge ffmpeg; else "${APT[@]}" remove ffmpeg; fi
   echo "FFmpeg was removed."
   ;;
-*) echo "usage: havoc-addon-job memcached|fail2ban|nodejs|postgresql|ffmpeg install|remove|purge ..."; exit 2 ;;
+wireguard:install)
+  echo "Installing WireGuard..."
+  "${APT[@]}" update >/dev/null || true
+  "${APT[@]}" install wireguard-tools qrencode iptables
+  install -d -m 700 /etc/wireguard
+  if [ ! -s /etc/wireguard/havoc0.key ]; then
+    (umask 077; wg genkey > /etc/wireguard/havoc0.key)
+    echo "Server key created."
+  fi
+  # the kernel module ships with the Debian kernel; a VPS without it (some container platforms) cannot run WireGuard
+  if ! modprobe wireguard 2>/dev/null && [ ! -d /sys/module/wireguard ]; then
+    if ip link add havoc-probe type wireguard 2>/dev/null; then
+      ip link del havoc-probe
+    else
+      echo "This server's kernel has no WireGuard support (container-based VPS?)."; exit 1
+    fi
+  fi
+  printf 'net.ipv4.ip_forward = 1\n' > /etc/sysctl.d/90-havoc-wireguard.conf
+  sysctl -q -p /etc/sysctl.d/90-havoc-wireguard.conf || true
+  if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+    ufw allow 51820/udp comment 'Havoc WireGuard' >/dev/null && echo "Firewall: UDP 51820 opened."
+  fi
+  # interface with the devices the panel knows (none yet on a first install); starts wg-quick@havoc0
+  /opt/havoc/ctl/havocctl wg.sync <<< '{"peers":[]}' >/dev/null
+  systemctl enable wg-quick@havoc0 >/dev/null 2>&1 || true
+  systemctl is-active --quiet wg-quick@havoc0 || { echo "WireGuard did not start:"; journalctl -u wg-quick@havoc0 -n 20 --no-pager; exit 1; }
+  echo "WireGuard is running on UDP 51820. Add your devices on the add-on page."
+  ;;
+wireguard:remove|wireguard:purge)
+  systemctl disable --now wg-quick@havoc0 >/dev/null 2>&1 || true
+  if command -v ufw >/dev/null; then ufw delete allow 51820/udp >/dev/null 2>&1 || true; fi
+  rm -f /etc/wireguard/havoc0.conf /etc/wireguard/havoc0.key /etc/sysctl.d/90-havoc-wireguard.conf
+  if [ "$op" = purge ]; then "${APT[@]}" purge wireguard-tools; else "${APT[@]}" remove wireguard-tools; fi
+  echo "WireGuard was removed. Device configurations no longer work; IP forwarding stays on until the next reboot."
+  ;;
+*) echo "usage: havoc-addon-job memcached|fail2ban|nodejs|postgresql|ffmpeg|wireguard install|remove|purge ..."; exit 2 ;;
 esac
