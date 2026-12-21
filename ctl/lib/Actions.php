@@ -11,7 +11,8 @@ final class Actions
         'account.ensure', 'account.delete', 'domain.apply', 'domain.delete',
         'ssl.letsencrypt', 'ssl.precheck', 'ssl.install', 'mariadb.status', 'mariadb.tune', 'pma.status', 'pma.install', 'pma.uninstall', 'pma.ticket', 'pma.cleanup', 'pma.sso_setup', 'panel.port_status', 'panel.port_change', 'panel.port_confirm', 'panel.port_revert', 'log.read', 'log.list', 'log.clear', 'log.tail_many', 'log.cat', 'panel.update', 'panel.update_status', 'panel.update_check', 'app.wordpress', 'panel.hostname_ssl', 'panel.hostname_status', 'panel.proxy_apply', 'proc.list', 'proc.signal', 'transfer.sizes', 'transfer.export', 'transfer.export_delete', 'transfer.stage', 'transfer.import_files', 'transfer.import_db', 'transfer.patch', 'transfer.wp_replace', 'transfer.check', 'domain.rename', 'domain.rename_addresses', 'os.check', 'os.status', 'os.upgrade', 'preview.ensure', 'php.overview', 'php.install', 'php.remove', 'php.panel', 'php.pma',
         'app.provision', 'app.deploy', 'app.rollback', 'app.control', 'app.status', 'app.logs', 'app.http', 'app.exec', 'app.env', 'app.env_value', 'app.read_file', 'app.write_file', 'app.destroy', 'app.proxy_log',
-        'fs.cat', 'cron.apply', 'cron.run', 'cron.log', 'usage.scan', 'usage.fpm', 'traffic.scan', 'waf.status', 'waf.install', 'waf.apply', 'waf.log', 'redis.status', 'redis.set', 'redis.install', 'redis.uninstall', 'redis.key', 'addon.overview', 'addon.status', 'addon.install', 'addon.uninstall', 'memcached.set', 'memcached.flush', 'fail2ban.apply', 'fail2ban.ban', 'node.globals', 'pg.set', 'wg.sync', 'wg.qr', 'pg.db_create', 'pg.db_password', 'pg.db_drop', 'meili.site_enable', 'meili.site_info', 'meili.site_rotate', 'meili.site_disable', 'meili.site_sizes', 'meili.site_import', 'meili.status', 'meili.install', 'meili.uninstall', 'meili.configure', 'meili.key',
+        'fs.cat', 'cron.apply', 'cron.run', 'cron.log', 'usage.scan', 'usage.fpm', 'traffic.scan', 'waf.status', 'waf.install', 'waf.apply', 'waf.log', 'redis.status', 'redis.set', 'redis.install', 'redis.uninstall', 'redis.key', 'addon.overview', 'addon.status', 'addon.install', 'addon.uninstall', 'memcached.set', 'memcached.flush', 'fail2ban.apply', 'fail2ban.ban', 'node.globals', 'pg.set', 'wg.sync', 'wg.qr', 'mail.configure', 'mail.sync', 'mail.dkim', 'mail.usage', 'mail.check', 'mail.purge_mailbox',
+        'webmail.enable', 'webmail.disable', 'webmail.install', 'pg.db_create', 'pg.db_password', 'pg.db_drop', 'meili.site_enable', 'meili.site_info', 'meili.site_rotate', 'meili.site_disable', 'meili.site_sizes', 'meili.site_import', 'meili.status', 'meili.install', 'meili.uninstall', 'meili.configure', 'meili.key',
         'fw.status', 'fw.enable', 'fw.disable', 'fw.allow', 'fw.ban', 'fw.whitelist', 'fw.preset', 'fw.delete', 'dns.apply', 'dns.delete', 'ftp.create', 'ftp.update', 'ftp.password', 'ftp.delete', 'backup.create', 'backup.restore', 'backup.delete', 'backup.test', 'backup.about', 'fs.exec', 'db.create', 'db.drop', 'db.password', 'db.remote', 'db.bind', 'db.info', 'db.processlist', 'db.kill',
     ];
 
@@ -1102,6 +1103,15 @@ final class Actions
     public function addon_overview(array $a): array { return Addons::overview(); }
     public function wg_sync(array $a): array { return WireGuard::sync($a); }
     public function wg_qr(array $a): array { return WireGuard::qr($a); }
+    public function mail_configure(array $a): array { return Mail::configure($a); }
+    public function mail_sync(array $a): array { return Mail::sync($a); }
+    public function mail_dkim(array $a): array { return Mail::dkim($a); }
+    public function mail_usage(array $a): array { return Mail::usage($a); }
+    public function mail_check(array $a): array { return Mail::check($a); }
+    public function mail_purge_mailbox(array $a): array { return Mail::purgeMailbox($a); }
+    public function webmail_enable(array $a): array { return Webmail::enable($a); }
+    public function webmail_disable(array $a): array { return Webmail::disable($a); }
+    public function webmail_install(array $a): array { return Addons::webmailInstall($a); }
     public function addon_status(array $a): array { return Addons::status($a); }
     public function addon_install(array $a): array { return Addons::install($a); }
     public function addon_uninstall(array $a): array { return Addons::uninstall($a); }

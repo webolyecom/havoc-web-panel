@@ -1,7 +1,7 @@
 <h1 class="h1"><?= e(t('nav.packages')) ?></h1>
 <form method="post" action="/packages" class="card mb-6 grid gap-3 sm:grid-cols-5"><?= csrf_field() ?>
   <div class="sm:col-span-5"><label class="label"><?= e(t('common.name')) ?></label><input class="input" name="name" required maxlength="64"></div>
-  <?php $def = ['disk_mb' => 5120, 'bandwidth_mb' => 102400, 'inodes' => 250000, 'cpu_percent' => 100, 'ram_mb' => 1024, 'max_domains' => 5, 'max_databases' => 5, 'max_ftp' => 5, 'max_cron' => 10];
+  <?php $def = ['disk_mb' => 5120, 'bandwidth_mb' => 102400, 'inodes' => 250000, 'cpu_percent' => 100, 'ram_mb' => 1024, 'max_domains' => 5, 'max_databases' => 5, 'max_ftp' => 5, 'max_cron' => 10, 'max_mailboxes' => 10];
   foreach ($fields as $f): ?><div><label class="label"><?= e(t('pkg.' . $f)) ?></label><input class="input" type="number" name="<?= e($f) ?>" value="<?= (int)$def[$f] ?>" min="0"></div><?php endforeach; ?>
   <div class="flex items-end"><button class="btn w-full"><?= e(t('common.add')) ?></button></div>
 </form>

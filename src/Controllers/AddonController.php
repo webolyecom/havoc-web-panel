@@ -13,9 +13,9 @@ use Havoc\Services\WireGuardService;
  */
 final class AddonController extends Controller
 {
-    public const ADDONS = ['redis', 'meilisearch', 'memcached', 'fail2ban', 'nodejs', 'postgresql', 'ffmpeg', 'wireguard'];
+    public const ADDONS = ['redis', 'meilisearch', 'memcached', 'fail2ban', 'nodejs', 'postgresql', 'ffmpeg', 'wireguard', 'mail'];
     private const SERVICES = ['redis' => 'redis-server', 'meilisearch' => 'meilisearch', 'memcached' => 'memcached', 'fail2ban' => 'fail2ban', 'postgresql' => 'postgresql',
-        'wireguard' => 'wg-quick@havoc0'];
+        'wireguard' => 'wg-quick@havoc0', 'mail' => 'postfix'];
     public const POLICIES = ['noeviction', 'allkeys-lru', 'allkeys-lfu', 'volatile-lru', 'volatile-lfu', 'allkeys-random', 'volatile-random', 'volatile-ttl'];
 
     private function call(string $action, array $args = [], int $timeout = 120): ?array
@@ -49,11 +49,32 @@ final class AddonController extends Controller
             'meilisearch' => $this->call('meili.status'),
             default       => $this->call('addon.status', ['name' => $n]),
         } ?? [];
-        $wg = [];
+        $wg = $mail = [];
         if ($n === 'wireguard') {
             $wg = $this->wgData($data);
         }
-        return view('addons/show', ['name' => $n, 'st' => $data, 'secret' => $secret, 'policies' => self::POLICIES, 'myIp' => $this->req->ip(), 'wg' => $wg]);
+        if ($n === 'mail') {
+            $mail = $this->mailData($data);
+        }
+        return view('addons/show', ['name' => $n, 'st' => $data, 'secret' => $secret, 'policies' => self::POLICIES, 'myIp' => $this->req->ip(),
+            'wg' => $wg, 'mail' => $mail]);
+    }
+
+    /** Sites with mail and their mailbox counts; puts the mail server back in line with the database (e.g. after a reinstall). */
+    private function mailData(array $st): array
+    {
+        if (!empty($st['installed']) && !in_array($st['job'] ?? '', ['active', 'activating'], true) && empty($_SESSION['mail_synced'])) {
+            try {
+                \Havoc\Services\MailService::sync();
+                $_SESSION['mail_synced'] = 1;
+            } catch (\Throwable $e) {
+                $this->flash('error', $e->getMessage());
+            }
+        }
+        $check = $_SESSION['mail_check'] ?? null;
+        return ['check' => $check, 'domains' => \Havoc\Core\DB::all("SELECT d.id, d.name, d.dns_enabled, u.username,
+            (SELECT COUNT(*) FROM mailboxes m WHERE m.domain_id = d.id) AS boxes, (SELECT COUNT(*) FROM mail_forwarders f WHERE f.domain_id = d.id) AS fwd
+            FROM domains d JOIN users u ON u.id = d.user_id WHERE d.mail_enabled = 1 ORDER BY d.name")];
     }
 
     // ---- WireGuard ----------------------------------------------------------------------------------------------
@@ -159,6 +180,13 @@ final class AddonController extends Controller
             'meilisearch' => $this->call('meili.uninstall', ['purge' => $purge]),
             default       => $this->call('addon.uninstall', ['name' => $n, 'purge' => $purge]),
         };
+        if ($r !== null && $n === 'mail' && $purge) {
+            // all stored mail is deleted: the mailboxes and forwarders go too
+            \Havoc\Core\DB::q('DELETE FROM mailboxes');
+            \Havoc\Core\DB::q('DELETE FROM mail_forwarders');
+            \Havoc\Core\DB::q('UPDATE domains SET mail_enabled = 0');
+        }
+        unset($_SESSION['mail_synced']);
         if ($r !== null) {
             Audit::log('addon.uninstall', $n, ['purge' => $purge]);
             $this->flash('success', t($n === 'meilisearch' ? 'stack.meili_removed' : 'stack.removing_started'));
@@ -173,9 +201,12 @@ final class AddonController extends Controller
         $unit = self::SERVICES[$n] ?? $this->abort(404);
         $op = $this->param('op');
         $steps = ['activate' => ['enable', 'start'], 'deactivate' => ['stop', 'disable'], 'restart' => ['restart']][$op] ?? $this->abort(404);
-        foreach ($steps as $s) {
-            if ($this->call('service.control', ['name' => $unit, 'op' => $s], 180) === null) {
-                return $this->to('/addons/' . $n);
+        // the e-mail add-on is three services
+        foreach ($n === 'mail' ? ['rspamd', 'dovecot', 'postfix'] : [$unit] as $u) {
+            foreach ($steps as $s) {
+                if ($this->call('service.control', ['name' => $u, 'op' => $s], 180) === null) {
+                    return $this->to('/addons/' . $n);
+                }
             }
         }
         Audit::log('addon.' . $op, $n);

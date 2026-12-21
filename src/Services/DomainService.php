@@ -165,12 +165,20 @@ final class DomainService
         }
         Ctl::call('domain.delete', ['id' => (int)$d['id'], 'domain' => $d['name'], 'account' => 'hv' . $d['user_id'], 'purge' => $purge]);
         $hadCron = (bool)DB::one('SELECT id FROM cron_jobs WHERE domain_id = ?', [$d['id']]);
+        $hadMail = (int)($d['mail_enabled'] ?? 0) === 1;
         DB::q('DELETE FROM domains WHERE id = ?', [$d['id']]);   // alias rows and the site's cron jobs cascade
         if ($hadCron) {
             try {
                 CronService::sync((int)$d['user_id']);           // take the deleted site's jobs out of the crontab
             } catch (\Throwable $e) {
                 error_log('cron cleanup: ' . $e->getMessage());
+            }
+        }
+        if ($hadMail) {
+            try {
+                MailService::sync();                              // the site's mailboxes and forwarders are gone (cascade)
+            } catch (\Throwable $e) {
+                error_log('mail cleanup: ' . $e->getMessage());
             }
         }
         Audit::log('domain.delete', $d['name'], ['purge' => $purge], $actor);

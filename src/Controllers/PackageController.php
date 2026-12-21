@@ -10,7 +10,7 @@ final class PackageController extends Controller
 {
     private const FIELDS = ['disk_mb' => [1, 10000000], 'bandwidth_mb' => [1, 100000000], 'inodes' => [1000, 100000000],
         'cpu_percent' => [10, 6400], 'ram_mb' => [128, 262144], 'max_domains' => [1, 10000],
-        'max_databases' => [0, 10000], 'max_ftp' => [0, 10000], 'max_cron' => [0, 1000]];
+        'max_databases' => [0, 10000], 'max_ftp' => [0, 10000], 'max_cron' => [0, 1000], 'max_mailboxes' => [0, 100000]];
 
     public function index(): Response
     {

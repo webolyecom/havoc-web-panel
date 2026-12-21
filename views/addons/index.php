@@ -9,6 +9,7 @@ $meta = [
     'postgresql'  => ['PostgreSQL', 'db', 'addon.d_postgresql'],
     'ffmpeg'      => ['FFmpeg', 'film', 'addon.d_ffmpeg'],
     'wireguard'   => ['WireGuard VPN', 'vpn', 'addon.d_wireguard'],
+    'mail'        => [t('mail.title'), 'mail', 'addon.d_mail'],
 ];
 ?>
 <h1 class="h1"><?= e(t('nav.addons_all')) ?></h1>

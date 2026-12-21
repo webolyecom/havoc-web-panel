@@ -68,7 +68,7 @@ final class DomainController extends Controller
     }
 
     /** The site pages under /domains/{id}/<section> (GET; the forms post to the same addresses where they exist). */
-    public const SECTIONS = ['wordpress', 'cron', 'php', 'php-ini', 'ssl', 'security', 'nginx', 'aliases', 'redirects', 'databases', 'search', 'rename', 'delete'];
+    public const SECTIONS = ['wordpress', 'mail', 'cron', 'php', 'php-ini', 'ssl', 'security', 'nginx', 'aliases', 'redirects', 'databases', 'search', 'rename', 'delete'];
 
     /** Site overview: a short summary and one tile per settings page (cheap: no helper calls). */
     public function show(): Response
@@ -87,6 +87,7 @@ final class DomainController extends Controller
                 'aliases' => (int)DB::q("SELECT COUNT(*) FROM domains WHERE parent_id = ? AND type = 'alias'", [$id])->fetchColumn(),
                 'ini' => count(json_decode((string)($d['php_ini'] ?? ''), true) ?: []),
                 'cron' => (int)DB::q('SELECT COUNT(*) FROM cron_jobs WHERE domain_id = ?', [$id])->fetchColumn(),
+                'mail' => (int)DB::q('SELECT COUNT(*) FROM mailboxes WHERE domain_id = ?', [$id])->fetchColumn(),
                 'rules' => count(array_filter(explode("\n", (string)($d['nginx_custom'] ?? '')), static fn($l) => trim($l) !== '' && !str_starts_with(trim($l), '#'))),
             ],
             'searchOn' => MeiliService::installed() ? (bool)MeiliService::site($id) : null]);
@@ -128,6 +129,9 @@ final class DomainController extends Controller
                 $formRules = $_SESSION['form_rules'] ?? null;
                 unset($_SESSION['form_rules']);
                 $data['rules'] = $formRules ?? (string)($d['nginx_custom'] ?? '');
+                break;
+            case 'mail':
+                $data['mail'] = $this->mailSection($d);
                 break;
             case 'cron':
                 $run = $_SESSION['cron_run'] ?? null;
@@ -450,6 +454,30 @@ final class DomainController extends Controller
             $_SESSION['form_ini'] = $in;
         }
         return $this->to('/domains/' . $d['id'] . '/php-ini');
+    }
+
+    /** Site > E-mail: mailboxes with their storage, forwarders, needed DNS records and whether public DNS has them. */
+    private function mailSection(array $d): array
+    {
+        $m = ['installed' => \Havoc\Services\MailService::installed(), 'host' => \Havoc\Services\MailService::host(), 'enabled' => (int)($d['mail_enabled'] ?? 0)];
+        if (!$m['installed'] || !$m['enabled']) {
+            return $m;
+        }
+        $m['mailboxes'] = \Havoc\Services\MailService::mailboxes((int)$d['id']);
+        $m['forwarders'] = \Havoc\Services\MailService::forwarders((int)$d['id']);
+        $m['usage'] = $m['mailboxes'] ? \Havoc\Services\MailService::usage() : [];
+        try {
+            $m['records'] = \Havoc\Services\MailService::records($d);
+            $m['dns_ok'] = \Havoc\Services\MailService::checkRecords($d, $m['records']);
+        } catch (\Throwable $e) {
+            $m['records'] = [];
+            $m['dns_ok'] = [];
+            $this->flash('error', $e->getMessage());
+        }
+        $owner = DB::one('SELECT u.package_id, p.max_mailboxes FROM users u LEFT JOIN packages p ON p.id = u.package_id WHERE u.id = ?', [$d['user_id']]);
+        $m['limit'] = $owner && $owner['package_id'] ? (int)$owner['max_mailboxes'] : null;
+        $m['used'] = (int)DB::q('SELECT COUNT(*) FROM mailboxes m JOIN domains d ON d.id = m.domain_id WHERE d.user_id = ?', [$d['user_id']])->fetchColumn();
+        return $m;
     }
 
     /** Throws away the Nginx rules a transfer brought along that were never approved (admins). */

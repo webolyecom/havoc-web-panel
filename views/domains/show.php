@@ -17,6 +17,7 @@ $status = [
         'failed' => [t('app.st_failed'), 'badge-err'],
         default => [t('dsec.d_wordpress'), ''],
     },
+    'mail' => [!empty($d['mail_enabled']) ? t('mail.n_boxes', ['n' => $counts['mail']]) : t('mail.off_short'), !empty($d['mail_enabled']) ? 'badge-ok' : ''],
     'cron' => [$counts['cron'] ? t('dsec.n_cron', ['n' => $counts['cron']]) : t('dsec.none'), ''],
     'php' => ['PHP ' . $d['php_version'] . ' · OPcache ' . $on((bool)$d['opcache_enabled']), ''],
     'php-ini' => [$counts['ini'] ? t('dsec.n_changed', ['n' => $counts['ini']]) : t('dsec.defaults'), ''],
