@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs, changes or removes the optional add-ons Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg and WireGuard.
+# Installs, changes or removes the optional add-ons Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg, WireGuard and E-mail.
 # Started by `havocctl addon.*` through systemd-run (unit havoc-addon-<name>), so the output goes to the journal.
 #   havoc-addon-job memcached install|remove|purge
 #   havoc-addon-job fail2ban  install|remove|purge
@@ -7,6 +7,7 @@
 #   havoc-addon-job postgresql install|remove|purge   (purge also deletes every database)
 #   havoc-addon-job ffmpeg    install|remove|purge
 #   havoc-addon-job wireguard install|remove|purge
+#   havoc-addon-job mail      install|remove|purge
 set -euo pipefail
 umask 022
 export DEBIAN_FRONTEND=noninteractive
@@ -208,5 +209,53 @@ wireguard:remove|wireguard:purge)
   if [ "$op" = purge ]; then "${APT[@]}" purge wireguard-tools; else "${APT[@]}" remove wireguard-tools; fi
   echo "WireGuard was removed. Device configurations no longer work; IP forwarding stays on until the next reboot."
   ;;
-*) echo "usage: havoc-addon-job memcached|fail2ban|nodejs|postgresql|ffmpeg|wireguard install|remove|purge ..."; exit 2 ;;
+mail:install)
+  host=$(cat /etc/havoc/panel-host 2>/dev/null || true)
+  if [ -z "$host" ] || [ ! -s /etc/letsencrypt/live/havoc-panel/fullchain.pem ]; then
+    echo "Set the panel address and its certificate first (Configuration > Panel address): it becomes the mail server's host name."
+    exit 1
+  fi
+  echo "Mail server host name: $host"
+  echo "Installing Postfix, Dovecot and Rspamd..."
+  echo "postfix postfix/main_mailer_type select No configuration" | debconf-set-selections
+  echo "postfix postfix/mailname string $host" | debconf-set-selections
+  "${APT[@]}" update >/dev/null || true
+  "${APT[@]}" install postfix postfix-lmdb dovecot-imapd dovecot-pop3d dovecot-lmtpd dovecot-sieve rspamd
+  id vmail >/dev/null 2>&1 || useradd --system --home-dir /var/mail/vhosts --shell /usr/sbin/nologin --user-group vmail
+  /opt/havoc/ctl/havocctl mail.configure <<< '{}' >/dev/null
+  echo "Postfix, Dovecot and Rspamd are configured and running."
+  if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+    for p in 25 465 587 993 995; do ufw allow "$p/tcp" comment 'Havoc e-mail' >/dev/null; done
+    echo "Firewall: TCP 25, 465, 587, 993 and 995 opened."
+  fi
+  echo "Installing Roundcube webmail..."
+  if /opt/havoc/bin/havoc-webmail-install; then
+    /opt/havoc/ctl/havocctl webmail.enable <<< '{}' >/dev/null && echo "Webmail: https://$host/webmail/"
+  else
+    echo "Webmail could not be installed (mail works without it); try again from the add-on page."
+  fi
+  echo "Done. Add mailboxes on each site's E-mail page."
+  ;;
+mail:webmail)
+  /opt/havoc/bin/havoc-webmail-install
+  /opt/havoc/ctl/havocctl webmail.enable <<< '{}' >/dev/null
+  echo "Webmail is on."
+  ;;
+mail:remove|mail:purge)
+  /opt/havoc/ctl/havocctl webmail.disable <<< '{}' >/dev/null 2>&1 || true
+  systemctl disable --now postfix dovecot rspamd >/dev/null 2>&1 || true
+  if command -v ufw >/dev/null; then for p in 25 465 587 993 995; do ufw delete allow "$p/tcp" >/dev/null 2>&1 || true; done; fi
+  rm -f /etc/havoc/mail/.configured /etc/letsencrypt/renewal-hooks/deploy/havoc-mail
+  if [ "$op" = purge ]; then
+    "${APT[@]}" purge postfix postfix-lmdb dovecot-core dovecot-imapd dovecot-pop3d dovecot-lmtpd dovecot-sieve rspamd
+    rm -rf /var/mail/vhosts /etc/havoc/mail /var/lib/rspamd/dkim /opt/havoc-roundcube /var/lib/havoc-roundcube \
+           /etc/havoc/webmail-fpm.conf /etc/systemd/system/havoc-webmail-fpm.service
+    userdel vmail 2>/dev/null || true; userdel havoc-webmail 2>/dev/null || true
+    echo "E-mail was removed together with all stored mail, DKIM keys and webmail data."
+  else
+    "${APT[@]}" remove postfix postfix-lmdb dovecot-core dovecot-imapd dovecot-pop3d dovecot-lmtpd dovecot-sieve rspamd
+    echo "E-mail was removed. Stored mail (/var/mail/vhosts), DKIM keys and the mailbox list are kept for a reinstall."
+  fi
+  ;;
+*) echo "usage: havoc-addon-job memcached|fail2ban|nodejs|postgresql|ffmpeg|wireguard|mail install|remove|purge ..."; exit 2 ;;
 esac

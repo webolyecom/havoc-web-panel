@@ -17,7 +17,7 @@ log "Code"
 rm -rf /opt/havoc.old && cp -a /opt/havoc /opt/havoc.old
 rsync -a --delete --exclude node_modules --exclude .git "$SRC/" /opt/havoc/
 chown -R root:root /opt/havoc
-chmod 750 /opt/havoc/ctl/havocctl /opt/havoc/bin/havoc-update /opt/havoc/bin/havoc-os-upgrade /opt/havoc/bin/havoc-meili-install /opt/havoc/bin/havoc-redis-job /opt/havoc/bin/havoc-addon-job /opt/havoc/bin/havoc-pma-install /opt/havoc/bin/havoc-ws-install /opt/havoc/bin/havoc-fcgi-check
+chmod 750 /opt/havoc/ctl/havocctl /opt/havoc/bin/havoc-update /opt/havoc/bin/havoc-os-upgrade /opt/havoc/bin/havoc-meili-install /opt/havoc/bin/havoc-redis-job /opt/havoc/bin/havoc-addon-job /opt/havoc/bin/havoc-pma-install /opt/havoc/bin/havoc-webmail-install /opt/havoc/bin/havoc-ws-install /opt/havoc/bin/havoc-fcgi-check
 chmod 755 /opt/havoc/bin/havoc /opt/havoc/bin/havoc-cronwrap /opt/havoc/ctl/fsworker
 rm -f /opt/havoc/bin/havoc-es-install
 
@@ -95,6 +95,9 @@ systemctl reload havoc-panel-nginx || systemctl restart havoc-panel-nginx
 # the sites' Nginx takes /var/lib/nginx/* back (the panel's Nginx may have owned it until now)
 if systemctl is-active --quiet nginx; then systemctl reload nginx || true; fi
 
+if [ -f /etc/havoc/mail/.configured ]; then   # e-mail add-on: rewrite Postfix/Dovecot/Rspamd settings of this version
+  /opt/havoc/ctl/havocctl mail.configure <<< '{}' >/dev/null 2>&1 || echo "Note: the mail server settings could not be refreshed (Add-ons > E-mail)."
+fi
 if [ -f /opt/havoc-pma/index.php ]; then   # phpMyAdmin: one-click login and session settings (idempotent)
   /opt/havoc/ctl/havocctl pma.sso_setup <<< '{}' >/dev/null 2>&1 || echo "Note: phpMyAdmin session settings could not be applied."
 fi

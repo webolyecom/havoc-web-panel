@@ -2,6 +2,16 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.15.0] – 2026-12-21
+### Added
+- **E-mail add-on** (Add-ons → E-mail): the server's own mail system, installed and removed with one click.
+  - **Postfix** receives and sends mail (25, and 587 / 465 for mail apps with login), **Dovecot** serves mailboxes over IMAP (993) and POP3 (995) with quota and Sieve, **Rspamd** filters spam (clear spam is refused, likely spam lands in the Junk folder) and DKIM-signs outgoing mail, also the mail the sites send with PHP's `mail()`. The mail server's host name is the panel address; its Let's Encrypt certificate secures SMTP and IMAP and is reloaded on renewal. Works with Dovecot 2.3 (Debian 12) and 2.4 (Debian 13).
+  - **Per site** (Site → E-mail, for the site's owner): turn mail on, mailboxes (address, password, size, login on/off, password change, usage), forwarders (to one or more addresses), and the needed DNS records (MX, SPF, DKIM, DMARC) with a live check against public DNS. When the panel hosts the site's DNS the records are added automatically (an existing SPF record gets this server added, its other senders stay); otherwise the page lists them for the DNS provider.
+  - Logged-in senders can only send as their own address; mail for unknown addresses is refused at SMTP time; the server is not an open relay.
+  - **Roundcube webmail** at `https://<panel address>/webmail/`, switched on and off on the add-on page (mail apps keep working when it is off), updatable from there. Own PHP-FPM user, own SQLite database, no access to the panel.
+  - Delivery checks on the add-on page: reverse DNS (PTR) of the server address and outgoing port 25.
+  - Packages: new "Mailboxes" limit. Removing the add-on keeps stored mail, DKIM keys and the mailbox list unless "also delete" is ticked. Deleting a site removes its mailboxes and forwarders.
+
 ## [0.14.0] – 2026-12-20
 ### Added
 - **WireGuard VPN add-on** (Add-ons → WireGuard VPN): your own VPN through the server, for phones and computers (e.g. to reach sites blocked on your network).

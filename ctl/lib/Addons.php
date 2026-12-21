@@ -4,13 +4,13 @@ declare(strict_types=1);
 namespace Havoc\Ctl;
 
 /**
- * Optional add-ons installed on demand: Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg and WireGuard (Redis and Meilisearch
+ * Optional add-ons installed on demand: Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg, WireGuard and E-mail (Redis and Meilisearch
  * live in Stack). Installing and removing runs in the background (bin/havoc-addon-job through systemd-run); settings are
  * applied here.
  */
 final class Addons
 {
-    public const NAMES = ['memcached', 'fail2ban', 'nodejs', 'postgresql', 'ffmpeg', 'wireguard'];
+    public const NAMES = ['memcached', 'fail2ban', 'nodejs', 'postgresql', 'ffmpeg', 'wireguard', 'mail'];
     public const NODE_MAJORS = ['22', '24', '26'];
     public const NODE_GLOBALS = ['pm2', 'yarn', 'pnpm'];
     private const JOB = '/opt/havoc/bin/havoc-addon-job';
@@ -56,6 +56,7 @@ final class Addons
             'postgresql' => self::pgStatus(),
             'ffmpeg'     => self::ffmpegStatus(),
             'wireguard'  => WireGuard::status(),
+            'mail'       => Mail::status(),
         };
     }
 
@@ -66,9 +67,10 @@ final class Addons
         foreach (['redis' => ['redis-server', 'redis-server', 'havoc-redis-job'], 'meilisearch' => [null, 'meilisearch', 'havoc-meili-install'],
                   'memcached' => ['memcached', 'memcached', 'havoc-addon-memcached'], 'fail2ban' => ['fail2ban', 'fail2ban', 'havoc-addon-fail2ban'],
                   'nodejs' => ['nodejs', null, 'havoc-addon-nodejs'], 'ffmpeg' => ['ffmpeg', null, 'havoc-addon-ffmpeg'],
-                  'wireguard' => [null, WireGuard::UNIT, 'havoc-addon-wireguard']] as $k => [$pkg, $svc, $unit]) {
+                  'wireguard' => [null, WireGuard::UNIT, 'havoc-addon-wireguard'], 'mail' => [null, 'postfix', 'havoc-addon-mail']] as $k => [$pkg, $svc, $unit]) {
             $installed = match (true) {
                 $k === 'wireguard' => WireGuard::installed(),
+                $k === 'mail'      => Mail::installed(),
                 $pkg !== null      => self::pkgInstalled($pkg),
                 default            => is_file('/usr/local/bin/meilisearch') && is_file('/etc/systemd/system/meilisearch.service'),
             };
@@ -103,6 +105,16 @@ final class Addons
             $cmd = [...$cmd, $major, ...array_values(array_intersect(self::NODE_GLOBALS, (array)($a['globals'] ?? [])))];
         }
         Stack::startJob(self::unit($n), $cmd);
+        return [];
+    }
+
+    /** Installs or updates Roundcube in the e-mail add-on's background job (live log on the add-on page). */
+    public static function webmailInstall(array $a = []): array
+    {
+        if (!Mail::installed()) {
+            throw new \RuntimeException('The e-mail add-on is not installed');
+        }
+        Stack::startJob(self::unit('mail'), [self::JOB, 'mail', 'webmail']);
         return [];
     }
 

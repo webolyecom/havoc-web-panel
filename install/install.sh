@@ -65,7 +65,7 @@ else
   tar -xzf /tmp/havoc.tgz -C /opt/havoc --strip-components=1
 fi
 chown -R root:root /opt/havoc
-chmod 750 /opt/havoc/ctl/havocctl /opt/havoc/bin/havoc-update /opt/havoc/bin/havoc-os-upgrade /opt/havoc/bin/havoc-meili-install /opt/havoc/bin/havoc-redis-job /opt/havoc/bin/havoc-addon-job /opt/havoc/bin/havoc-pma-install /opt/havoc/bin/havoc-ws-install /opt/havoc/bin/havoc-fcgi-check
+chmod 750 /opt/havoc/ctl/havocctl /opt/havoc/bin/havoc-update /opt/havoc/bin/havoc-os-upgrade /opt/havoc/bin/havoc-meili-install /opt/havoc/bin/havoc-redis-job /opt/havoc/bin/havoc-addon-job /opt/havoc/bin/havoc-pma-install /opt/havoc/bin/havoc-webmail-install /opt/havoc/bin/havoc-ws-install /opt/havoc/bin/havoc-fcgi-check
 chmod 755 /opt/havoc/bin/havoc-cronwrap /opt/havoc/ctl/fsworker
 chmod 755 /opt/havoc/bin/havoc
 

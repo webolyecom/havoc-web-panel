@@ -5,6 +5,7 @@ $siteSections = [
     'files'     => ['folder', 'files.title', 'site'],
     'logs'      => ['doc', 'domains.logs', 'site'],
     'wordpress' => ['wp', 'app.title', 'site'],
+    'mail'      => ['mail', 'mail.title', 'site'],
     'cron'      => ['clock', 'nav.cron', 'site'],
     'php'       => ['php', 'dsec.php', 'php'],
     'php-ini'   => ['sliders', 'phpini.title', 'php'],

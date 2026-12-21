@@ -12,7 +12,7 @@ use Havoc\Controllers\NotificationController;
 use Havoc\Controllers\TransferController;
 use Havoc\Controllers\TransferApiController;
 use Havoc\Controllers\UploadController;
-use Havoc\Controllers\{ApiController, AuthController, BackupController, BrandingController, CronController, DashboardController, DatabaseController, DnsController, DomainController, FileController, FirewallController, FtpController, LimitsController, LogController, PackageController, ServerController, SettingsController, StackController, TrafficController, UserController, WafController, WebServerController};
+use Havoc\Controllers\{ApiController, AuthController, BackupController, BrandingController, CronController, DashboardController, DatabaseController, DnsController, DomainController, FileController, FirewallController, FtpController, LimitsController, LogController, PackageController, ServerController, SettingsController, StackController, TrafficController, UserController, WafController, WebServerController, MailController};
 use Havoc\Core\Router;
 
 return static function (Router $r): void {
@@ -162,6 +162,16 @@ return static function (Router $r): void {
     $r->post('/addons/wireguard/devices/{id}/delete', [AddonController::class, 'wgDelete'], ['admin']);
     $r->get('/addons/wireguard/devices/{id}/conf', [AddonController::class, 'wgConf'], ['admin']);
     $r->post('/addons/wireguard/endpoint', [AddonController::class, 'wgEndpoint'], ['admin']);
+    $r->post('/addons/mail/webmail/{op}', [MailController::class, 'webmail'], ['admin']);
+    $r->post('/addons/mail/check', [MailController::class, 'check'], ['admin']);
+    $r->post('/domains/{id}/mail/enable', [MailController::class, 'enable'], ['auth']);
+    $r->post('/domains/{id}/mail/disable', [MailController::class, 'disable'], ['auth']);
+    $r->post('/domains/{id}/mail/dns', [MailController::class, 'dns'], ['auth']);
+    $r->post('/domains/{id}/mail/mailboxes', [MailController::class, 'mailboxAdd'], ['auth']);
+    $r->post('/domains/{id}/mail/mailboxes/{mid}', [MailController::class, 'mailboxUpdate'], ['auth']);
+    $r->post('/domains/{id}/mail/mailboxes/{mid}/delete', [MailController::class, 'mailboxDelete'], ['auth']);
+    $r->post('/domains/{id}/mail/forwarders', [MailController::class, 'forwarderAdd'], ['auth']);
+    $r->post('/domains/{id}/mail/forwarders/{fid}/delete', [MailController::class, 'forwarderDelete'], ['auth']);
     $r->post('/addons/postgresql/db', [AddonController::class, 'pgDbCreate'], ['admin']);
     $r->post('/addons/postgresql/db/{db}/password', [AddonController::class, 'pgDbPassword'], ['admin']);
     $r->post('/addons/postgresql/db/{db}/drop', [AddonController::class, 'pgDbDrop'], ['admin']);

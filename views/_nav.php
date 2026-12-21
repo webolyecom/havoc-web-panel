@@ -59,6 +59,7 @@ $navGroups = [
         ['/addons/postgresql', 'PostgreSQL', 'db', 'admin', false, [], [], 'postgresql'],
         ['/addons/ffmpeg', 'FFmpeg', 'film', 'admin', false, [], [], 'ffmpeg'],
         ['/addons/wireguard', 'WireGuard VPN', 'vpn', 'admin', false, [], ['wg.k_words'], 'wireguard'],
+        ['/addons/mail', 'mail.title', 'mail', 'admin', false, [], ['mail.k_words'], 'mail'],
     ]],
     ['panel', 'nav.g_panel', [
         ['/transfers', 'nav.transfers', 'transfer', 'admin'],
@@ -79,6 +80,7 @@ $navInstalled = static function (string $what): bool {
         'postgresql' => (bool)glob('/usr/lib/postgresql/*/bin/postgres'),
         'ffmpeg' => is_file('/usr/bin/ffmpeg'),
         'wireguard' => is_file('/usr/bin/wg'),
+        'mail' => is_file('/etc/havoc/mail/.configured'),
         default => true,
     };
 };
@@ -116,6 +118,7 @@ $navIcon = static function (string $name): string {
         'hexagon' => 'M10 2.5 16.5 6.25v7.5L10 17.5l-6.5-3.75v-7.5zM8 8v4M8 10h4M12 8v4',
         'film' => 'M3.5 4.5h13v11h-13zM6.5 4.5v11M13.5 4.5v11M3.5 8h3M3.5 12h3M13.5 8h3M13.5 12h3',
         'vpn' => 'M10 3 4 5.5v4c0 3.6 2.5 6.4 6 7.5 3.5-1.1 6-3.9 6-7.5v-4zM7.5 10.5l2 2 3.5-4',
+        'mail' => 'M3 5h14v10H3zM3 5.5l7 5.5 7-5.5',
         'transfer' => 'M3.5 7h11l-3-3M16.5 13h-11l3 3',
         'bell' => 'M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3',
         'stack' => 'M10 3 3 6.5 10 10l7-3.5zM3 10l7 3.5 7-3.5M3 13.5 10 17l7-3.5',
