@@ -9,24 +9,26 @@ namespace Havoc\Ctl;
  *
  * The panel keeps domains, mailboxes and forwarders in its database and sends them here (mail.sync); this class writes
  * them as plain files that Postfix and Dovecot read. Neither service ever sees the panel database.
- *   /etc/havoc/mail/domains    Postfix: domains this server receives mail for
- *   /etc/havoc/mail/mailboxes  Postfix: existing mailboxes (anything else is rejected at SMTP time)
- *   /etc/havoc/mail/aliases    Postfix: forwarders
- *   /etc/havoc/mail/senders    Postfix: which login may send as which address
- *   /etc/havoc/mail/users      Dovecot: passwd-file with bcrypt hashes and per-mailbox quota
+ *   /etc/havoc-mail/domains    Postfix: domains this server receives mail for
+ *   /etc/havoc-mail/mailboxes  Postfix: existing mailboxes (anything else is rejected at SMTP time)
+ *   /etc/havoc-mail/aliases    Postfix: forwarders
+ *   /etc/havoc-mail/senders    Postfix: which login may send as which address
+ *   /etc/havoc-mail/users      Dovecot: passwd-file with bcrypt hashes and per-mailbox quota
  * Mail is stored as Maildir under /var/mail/vhosts/<domain>/<user>/Maildir, owned by the system user "vmail".
  * The server's host name for mail is the panel address (its Let's Encrypt certificate secures SMTP and IMAP).
  */
 final class Mail
 {
-    public const DIR = '/etc/havoc/mail';
+    // Outside /etc/havoc (root:havoc 0750): Postfix and Dovecot read these files as their own users.
+    public const DIR = '/etc/havoc-mail';
+    private const OLD_DIR = '/etc/havoc/mail';   // up to 0.15.1, unreadable for Dovecot's auth process
     public const VHOSTS = '/var/mail/vhosts';
     public const CERT_DIR = '/etc/letsencrypt/live/havoc-panel';
     public const SELECTOR = 'havoc';
     public const DKIM_DIR = '/var/lib/rspamd/dkim';
     public const SERVICES = ['postfix', 'dovecot', 'rspamd'];
     public const PORTS = [25, 465, 587, 993, 995];
-    private const MARK = '/etc/havoc/mail/.configured';
+    public const MARK = '/etc/havoc-mail/.configured';
     private const HOOK = '/etc/letsencrypt/renewal-hooks/deploy/havoc-mail';
     private const DOMAIN = '/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/D';
     private const LOCAL = '/^[a-z0-9]([a-z0-9._+-]{0,62}[a-z0-9])?$/D';
@@ -105,7 +107,13 @@ final class Mail
         if (!$vmail) {
             throw new \RuntimeException('System user vmail is missing');
         }
+        if (is_dir(self::OLD_DIR) && !is_dir(self::DIR)) {
+            rename(self::OLD_DIR, self::DIR);
+        }
         is_dir(self::DIR) || mkdir(self::DIR, 0755, true);
+        chown(self::DIR, 'root');
+        chgrp(self::DIR, 'root');
+        chmod(self::DIR, 0755);
         is_dir(self::VHOSTS) || mkdir(self::VHOSTS, 0770, true);
         chown(self::VHOSTS, 'vmail');
         chgrp(self::VHOSTS, 'vmail');

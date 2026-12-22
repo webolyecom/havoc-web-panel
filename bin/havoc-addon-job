@@ -245,10 +245,10 @@ mail:remove|mail:purge)
   /opt/havoc/ctl/havocctl webmail.disable <<< '{}' >/dev/null 2>&1 || true
   systemctl disable --now postfix dovecot rspamd >/dev/null 2>&1 || true
   if command -v ufw >/dev/null; then for p in 25 465 587 993 995; do ufw delete allow "$p/tcp" >/dev/null 2>&1 || true; done; fi
-  rm -f /etc/havoc/mail/.configured /etc/letsencrypt/renewal-hooks/deploy/havoc-mail
+  rm -f /etc/havoc-mail/.configured /etc/havoc/mail/.configured /etc/letsencrypt/renewal-hooks/deploy/havoc-mail
   if [ "$op" = purge ]; then
     "${APT[@]}" purge postfix postfix-lmdb dovecot-core dovecot-imapd dovecot-pop3d dovecot-lmtpd dovecot-sieve rspamd
-    rm -rf /var/mail/vhosts /etc/havoc/mail /var/lib/rspamd/dkim /opt/havoc-roundcube /var/lib/havoc-roundcube \
+    rm -rf /var/mail/vhosts /etc/havoc-mail /etc/havoc/mail /var/lib/rspamd/dkim /opt/havoc-roundcube /var/lib/havoc-roundcube \
            /etc/havoc/webmail-fpm.conf /etc/systemd/system/havoc-webmail-fpm.service
     userdel vmail 2>/dev/null || true; userdel havoc-webmail 2>/dev/null || true
     echo "E-mail was removed together with all stored mail, DKIM keys and webmail data."
