@@ -2,6 +2,10 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.15.1] – 2026-12-22
+### Fixed
+- **Webmail showed "Please, configure your HTTP server to point to the /public_html directory".** Roundcube 1.7 (the current release the installer downloads) only runs from its `public_html` folder and serves skins and scripts through `static.php`. The panel's web server now serves only `public_html/`: `index.php` for the application (also the fallback for any other path), `static.php` for assets (Roundcube restricts it to skins, plugins and scripts), everything else ending in `.php` and dot files refused; Roundcube 1.6 keeps working. The update rewrites the webmail settings automatically when webmail is on. The installer also removes `public_html/installer.php`.
+
 ## [0.15.0] – 2026-12-21
 ### Added
 - **E-mail add-on** (Add-ons → E-mail): the server's own mail system, installed and removed with one click.

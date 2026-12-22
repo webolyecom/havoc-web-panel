@@ -7,8 +7,9 @@ namespace Havoc\Ctl;
  * Roundcube webmail, served by the panel's own nginx under https://<panel address>/webmail/.
  * Unlike phpMyAdmin it is not behind the panel login: mailbox owners sign in with their e-mail address and password.
  * - Isolation: own PHP-FPM master as system user "havoc-webmail" (no access to the panel, its database or the sites).
- * - Files: /opt/havoc-roundcube (root-owned, read-only for PHP); state (SQLite database, temp files, logs) in
- *   /var/lib/havoc-roundcube. Installed by bin/havoc-webmail-install, switched on and off here.
+ * - Files: /opt/havoc-roundcube (root-owned, read-only for PHP); only its public_html/ is served (Roundcube 1.7 refuses
+ *   to run otherwise). State (SQLite database, temp files, logs) in /var/lib/havoc-roundcube. Installed by
+ *   bin/havoc-webmail-install, switched on and off here.
  */
 final class Webmail
 {
@@ -111,22 +112,40 @@ WantedBy=multi-user.target
 UNIT, 0644);
         Sys::write(self::NGINX, <<<'NGX'
 # Roundcube webmail (Havoc WEB Panel, Add-ons > E-mail). Mailbox owners log in with their e-mail address.
+# Only public_html/ is reachable: index.php runs the application (also the fallback for any other path),
+# static.php serves skins, plugins and scripts (Roundcube 1.7); 1.6 links those folders into public_html.
 location = /webmail { return 301 /webmail/; }
 location ^~ /webmail/ {
-    alias /opt/havoc-roundcube/;
+    alias /opt/havoc-roundcube/public_html/;
     index index.php;
     client_max_body_size 30m;
-    location ~ ^/webmail/(bin|SQL|config|temp|logs|installer|vendor|program/(include|lib|localization|steps))/ { deny all; }
-    location ~ ^/webmail/(README|INSTALL|LICENSE|CHANGELOG|UPGRADING|SECURITY|composer\.|\.) { deny all; }
-    location ~ /\. { deny all; }
-    location ~ ^/webmail/(.+\.php)$ {
-        alias /opt/havoc-roundcube/$1;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    try_files $uri @havoc_webmail;
+
+    location ~ ^/webmail/static\.php(/.+)$ {
         include /etc/nginx/fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME /opt/havoc-roundcube/$1;
+        fastcgi_param SCRIPT_FILENAME /opt/havoc-roundcube/public_html/static.php;
+        fastcgi_param SCRIPT_NAME /webmail/static.php;
+        fastcgi_param PATH_INFO $1;
         fastcgi_param HTTPS on;
-        fastcgi_read_timeout 300s;
         fastcgi_pass unix:/run/havoc-webmail.sock;
     }
+    location ~ ^/webmail/(index\.php)?$ {
+        try_files /nonexistent @havoc_webmail;
+    }
+    location = /webmail/favicon.ico { try_files /nonexistent /webmail/static.php/skins/elastic/images/favicon.ico; }
+    # anything else ending in .php (the installer, PHP files behind 1.6's links) and dot files: never
+    location ~ \.php(/|$) { deny all; }
+    location ~ /\. { deny all; }
+}
+location @havoc_webmail {
+    include /etc/nginx/fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME /opt/havoc-roundcube/public_html/index.php;
+    fastcgi_param SCRIPT_NAME /webmail/index.php;
+    fastcgi_param HTTPS on;
+    fastcgi_read_timeout 300s;
+    client_max_body_size 30m;
+    fastcgi_pass unix:/run/havoc-webmail.sock;
 }
 
 NGX, 0644);

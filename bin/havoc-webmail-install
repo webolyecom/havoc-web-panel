@@ -26,7 +26,7 @@ else
 fi
 mkdir "$tmp/x" && tar -xzf "$tmp/$PKG" -C "$tmp/x" --strip-components=1 --no-same-owner
 [ -f "$tmp/x/index.php" ] && [ -f "$tmp/x/program/include/iniset.php" ] && [ -d "$tmp/x/vendor" ] || { echo "Unexpected package layout"; exit 1; }
-rm -rf "$tmp/x/installer" "$tmp/x/temp" "$tmp/x/logs"
+rm -rf "$tmp/x/installer" "$tmp/x/temp" "$tmp/x/logs" "$tmp/x/public_html/installer.php"
 
 id havoc-webmail >/dev/null 2>&1 || useradd --system --home-dir "$STATE" --shell /usr/sbin/nologin --user-group havoc-webmail
 install -d -o havoc-webmail -g havoc-webmail -m 750 "$STATE" "$STATE/db" "$STATE/temp" "$STATE/logs"
