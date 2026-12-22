@@ -3,7 +3,7 @@
     <div class="flex items-center justify-between"><h2 class="h2">Meilisearch <?php if (!empty($m['version'])): ?><span class="text-sm font-normal text-slate-400">v<?= e($m['version']) ?></span><?php endif; ?></h2>
       <span class="badge <?= !empty($m['installed']) && ($m['active'] ?? '') === 'active' ? 'badge-ok' : 'badge-warn' ?>"><?= e(!empty($m['installed']) ? ($m['active'] ?? '—') : ($running ? t('stack.installing') : t('stack.not_installed_short'))) ?></span></div>
     <?php if ($running): ?><div data-autorefresh></div><?php endif; ?>
-    <?php if (!empty($m['log']) && (empty($m['installed']) || ($m['job'] ?? '') === 'failed')): ?><pre class="max-h-48 overflow-auto rounded bg-slate-900 p-3 text-xs text-green-300"><?= e($m['log']) ?></pre><?php endif; ?>
+    <?php if (!empty($m['log']) && (empty($m['installed']) || ($m['job'] ?? '') === 'failed')): ?><pre data-tail class="max-h-48 overflow-auto rounded bg-slate-900 p-3 text-xs text-green-300"><?= e($m['log']) ?></pre><?php endif; ?>
     <?php if (empty($m['installed'])): ?>
       <p class="text-sm text-slate-500"><?= e(t('stack.meili_hint')) ?></p>
       <?php if (!$running): ?>

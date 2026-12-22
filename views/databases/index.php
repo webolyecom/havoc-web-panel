@@ -53,7 +53,7 @@
     <span class="badge <?= !empty($pma['installed']) ? 'badge-ok' : 'badge-warn' ?>"><?= e($running ? t('stack.installing') : (!empty($pma['installed']) ? ($pma['active'] ?? '') : t('stack.not_installed_short'))) ?></span>
   </div>
   <p class="text-sm text-slate-500"><?= e(t('pma.hint')) ?></p>
-  <?php if (!empty($pma['log']) && (empty($pma['installed']) || ($pma['job'] ?? '') === 'failed' || $running)): ?><pre class="max-h-48 overflow-auto rounded bg-slate-900 p-3 text-xs text-green-300"><?= e($pma['log']) ?></pre><?php endif; ?>
+  <?php if (!empty($pma['log']) && (empty($pma['installed']) || ($pma['job'] ?? '') === 'failed' || $running)): ?><pre data-tail class="max-h-48 overflow-auto rounded bg-slate-900 p-3 text-xs text-green-300"><?= e($pma['log']) ?></pre><?php endif; ?>
   <?php if (!$running): ?>
   <div class="flex flex-wrap gap-2">
     <form method="post" action="/databases/pma/install" data-confirm="<?= e(t('pma.install_confirm')) ?>"><?= csrf_field() ?><button class="btn"><?= e(t(!empty($pma['installed']) ? 'pma.update' : 'pma.install')) ?></button></form>

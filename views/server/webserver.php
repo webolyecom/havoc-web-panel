@@ -20,14 +20,14 @@ $cards = [
     <h2 class="h2"><?= e(t('ws.switch_title', ['name' => Havoc\Services\WebServerService::NAMES[$sw['target']] ?? '?'])) ?></h2>
     <span class="badge <?= ($sw['status'] ?? '') === 'done' ? 'badge-ok' : 'badge-warn' ?>"><?= e(t('ws.st_' . ($sw['status'] ?? 'running'))) ?></span>
   </div>
-  <pre class="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-slate-900 p-3 font-mono text-xs text-green-300"><?= e(implode("\n", $sw['log'])) ?></pre>
+  <pre data-tail class="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-slate-900 p-3 font-mono text-xs text-green-300"><?= e(implode("\n", $sw['log'])) ?></pre>
 </div>
 <?php endif; ?>
 <?php if ($st['job_log'] ?? ''): ?>
 <div class="card mb-6 space-y-2">
   <div class="flex items-center justify-between gap-2"><h2 class="h2"><?= e(t('ws.install_log')) ?></h2>
     <span class="badge <?= $jobRunning ? 'badge-warn' : (($st['job'] ?? '') === 'failed' ? 'badge-warn' : 'badge-ok') ?>"><?= e($jobRunning ? t('stack.installing') : (($st['job'] ?? '') === 'failed' ? t('ws.st_failed') : t('ws.st_done'))) ?></span></div>
-  <pre class="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-slate-900 p-3 font-mono text-xs text-green-300"><?= e($st['job_log']) ?></pre>
+  <pre data-tail class="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-slate-900 p-3 font-mono text-xs text-green-300"><?= e($st['job_log']) ?></pre>
 </div>
 <?php endif; ?>
 

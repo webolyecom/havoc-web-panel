@@ -14,7 +14,7 @@ $busy = in_array($d['job'] ?? '', ['active', 'activating'], true);
   <?php if ($busy): ?><div data-autorefresh></div><?php endif; ?>
   <?php if (!empty($d['log']) && ($busy || ($d['job'] ?? '') === 'failed')): ?>
   <div class="card"><p class="mb-2 text-sm font-medium"><?= e(t($busy ? 'stack.working' : 'addon.failed')) ?></p>
-    <pre class="max-h-60 overflow-auto rounded bg-slate-900 p-3 text-xs text-green-300"><?= e($d['log']) ?></pre></div>
+    <pre data-tail class="max-h-60 overflow-auto rounded bg-slate-900 p-3 text-xs text-green-300"><?= e($d['log']) ?></pre></div>
   <?php endif; ?>
 <?php endif; ?>
 <?php require __DIR__ . '/_' . $name . '.php'; ?>

@@ -2,6 +2,13 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.15.3] – 2026-12-22
+### Fixed
+- **"502 Bad Gateway" during a panel update.** While a job runs, the page reloads itself every few seconds; the update restarts the panel's PHP service for a moment, and a reload that landed in that moment left the browser on the web server's error page, without the code that reloads it. The page now checks that the panel answers before it reloads, and waits a little longer when it does not.
+
+### Changed
+- Job output (panel update, system updates, PHP versions, web server, add-ons, phpMyAdmin) opens scrolled to its newest lines, so the running step is visible without scrolling after each refresh.
+
 ## [0.15.2] – 2026-12-22
 ### Fixed
 - **Mailboxes could not log in: webmail said "Login failed", mail apps got "535 authentication failed".** The mailbox list and the Postfix maps were kept in `/etc/havoc/mail`, inside the panel's own settings folder, which only root and the panel may enter; Dovecot checks passwords as its own user and could not open the list ("Temporary authentication failure"). The files now live in `/etc/havoc-mail` (mailbox list readable only by root and Dovecot). The update moves the folder and rewrites the Postfix and Dovecot settings automatically; mailboxes, passwords and stored mail stay as they are.
