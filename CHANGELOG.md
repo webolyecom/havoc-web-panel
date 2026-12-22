@@ -2,6 +2,13 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.15.2] – 2026-12-22
+### Fixed
+- **Mailboxes could not log in: webmail said "Login failed", mail apps got "535 authentication failed".** The mailbox list and the Postfix maps were kept in `/etc/havoc/mail`, inside the panel's own settings folder, which only root and the panel may enter; Dovecot checks passwords as its own user and could not open the list ("Temporary authentication failure"). The files now live in `/etc/havoc-mail` (mailbox list readable only by root and Dovecot). The update moves the folder and rewrites the Postfix and Dovecot settings automatically; mailboxes, passwords and stored mail stay as they are.
+
+### Changed
+- **GitHub page**: the feature list is grouped more clearly and covers the newer features (e-mail, WireGuard, FFmpeg, per-site program execution, domain sorting, site-bound cron jobs, remote-only backups); all screenshots were taken again with this version, outdated ones removed.
+
 ## [0.15.1] – 2026-12-22
 ### Fixed
 - **Webmail showed "Please, configure your HTTP server to point to the /public_html directory".** Roundcube 1.7 (the current release the installer downloads) only runs from its `public_html` folder and serves skins and scripts through `static.php`. The panel's web server now serves only `public_html/`: `index.php` for the application (also the fallback for any other path), `static.php` for assets (Roundcube restricts it to skins, plugins and scripts), everything else ending in `.php` and dot files refused; Roundcube 1.6 keeps working. The update rewrites the webmail settings automatically when webmail is on. The installer also removes `public_html/installer.php`.

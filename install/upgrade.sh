@@ -95,7 +95,7 @@ systemctl reload havoc-panel-nginx || systemctl restart havoc-panel-nginx
 # the sites' Nginx takes /var/lib/nginx/* back (the panel's Nginx may have owned it until now)
 if systemctl is-active --quiet nginx; then systemctl reload nginx || true; fi
 
-if [ -f /etc/havoc/mail/.configured ]; then   # e-mail add-on: rewrite Postfix/Dovecot/Rspamd settings of this version
+if [ -f /etc/havoc-mail/.configured ] || [ -f /etc/havoc/mail/.configured ]; then   # e-mail add-on: rewrite Postfix/Dovecot/Rspamd settings of this version (also moves /etc/havoc/mail)
   /opt/havoc/ctl/havocctl mail.configure <<< '{}' >/dev/null 2>&1 || echo "Note: the mail server settings could not be refreshed (Add-ons > E-mail)."
 fi
 if [ -f /etc/havoc/nginx/conf.d/webmail.conf ]; then   # webmail on: rewrite its web server settings of this version

@@ -80,7 +80,7 @@ $navInstalled = static function (string $what): bool {
         'postgresql' => (bool)glob('/usr/lib/postgresql/*/bin/postgres'),
         'ffmpeg' => is_file('/usr/bin/ffmpeg'),
         'wireguard' => is_file('/usr/bin/wg'),
-        'mail' => is_file('/etc/havoc/mail/.configured'),
+        'mail' => is_file('/etc/havoc-mail/.configured'),
         default => true,
     };
 };

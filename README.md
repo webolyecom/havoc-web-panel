@@ -6,11 +6,11 @@
 
 **A modern, secure and completely free web hosting control panel for Debian 12 & 13.**
 
-Manage websites, PHP versions, SSL, databases, files, backups, DNS, FTP/SFTP, firewall, add-ons and alerts
+Manage websites, PHP versions, SSL, databases, e-mail, files, backups, DNS, FTP/SFTP, VPN, firewall, add-ons and alerts
 from one clean interface, or simply ask Claude to do it. No license fees, ever.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-0b7fa0.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.15.1-0b7fa0.svg)
+![Version](https://img.shields.io/badge/version-0.15.2-0b7fa0.svg)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777bb4.svg)
 ![Debian](https://img.shields.io/badge/Debian-12%20%7C%2013-a81d33.svg)
 ![Status](https://img.shields.io/badge/status-beta-f59e0b.svg)
@@ -55,83 +55,83 @@ Contributions back to the project are very welcome, but never required.
 
 ### 🤖 Manage your sites by talking to Claude
 - Built-in **Claude connector** (MCP): add it in Claude and say *"add example.com and install WordPress"* or *"publish this page on my site"*
-- Claude adds sites, installs WordPress, writes and edits files, requests SSL, creates databases and reads logs, with your panel login and rights, and never deletes anything
+- Claude adds sites, installs WordPress, writes and edits files, requests SSL, creates databases, reads logs and deploys applications, with your panel login and rights, and never deletes anything
 - **One-time upload links** for big or private code: the zip goes straight from your browser to the server, never through Claude
 - Every change keeps the previous file version; every action is in the audit log
 
 ### 🌐 Websites
-- Domains, subdomains, addon domains, aliases (parked) and redirects
+- Domains, subdomains, addon domains, aliases (parked) and redirects; the domain list sorts by **newest, oldest or A–Z**
 - **One-click WordPress** (own database, admin account, language of your choice)
-- **Per-site PHP version** (any of 7.0 – 8.6 installed from Configuration → PHP versions), extensions, OPcache and `php.ini` settings
-- Every site runs in its **own PHP-FPM process** under its own Linux user
-- **Automatic Let's Encrypt SSL** when a domain is added, plus renewals, custom certificates and Cloudflare Origin certificates
+- **Per-site PHP version** (7.0 – 8.6), extensions, OPcache and `php.ini` settings; every site runs in its **own PHP-FPM process** under its own Linux user
+- **Automatic Let's Encrypt SSL** when a domain is added, with renewals, a DNS check before each request, custom and Cloudflare Origin certificates
 - Force HTTPS, HSTS, per-site Nginx rules with validation
+- **Live preview** of any site before its DNS points here, and **change domain name** in one step (files, configuration, DNS, SSL and WordPress addresses follow)
+- Web server of your choice: **Nginx**, **OpenLiteSpeed** or **LiteSpeed Enterprise**, switched with one click and rolled back automatically if it does not answer
 
-### 🖥️ Web server of your choice
-- **Nginx**, **OpenLiteSpeed** or **LiteSpeed Enterprise**
-- One-click install and activation; all sites are rewritten for the new server
-- Automatic rollback if the new server does not answer
+### 🚀 Applications
+- Run a long-lived process (e.g. a Go or Node.js server using WebSocket) behind a site's domain; the site becomes a reverse proxy
+- Versioned deploys from an upload, a health check and **automatic rollback**, start / stop / restart, environment variables that are never shown again, live logs
+- The whole lifecycle is available to the Claude connector, so a remote assistant can ship and test without SSH
 
 ### 📁 Files & logs
-- **File manager** with a CodeMirror code editor, drag-and-drop chunked uploads (up to 2 GB), zip / tar.gz, search, bulk permissions
+- **File manager** with a code editor, drag-and-drop uploads up to 2 GB, zip / tar.gz, search and bulk permissions
 - **Log center**: access, error and PHP logs of every site, live viewer with filters, download and cleanup
 
-### ⏱️ Automation & backups
-- **Cron jobs** belong to a site: listed and added on the site's page or in the Cron jobs menu (with a site filter); presets, a visual builder, human-readable description and next run times, output logs and *Run now*
-- Scheduled **backups** (files + databases) with retention, one-click restore, and copies on **Google Drive, OneDrive, Dropbox**, S3 (Cloudflare R2, Backblaze B2…), FTP or SFTP; optional client-side **encryption**
+### ⏱️ Cron jobs & backups
+- **Cron jobs belong to a site**: on the site's page or in the Cron jobs menu with a site filter; presets, schedule builder, next run times, output logs and *Run now*; they move with the site in a transfer
+- Scheduled **backups** (files + databases) with retention and one-click restore
+- Copies on **Google Drive** (also with your own Google app), **OneDrive, Dropbox**, S3 (Cloudflare R2, Backblaze B2…), FTP or SFTP, optional **encryption**, and **remote-only** backups that keep no copy on the server
 
 ### 🚚 Site transfer
-- Move sites **from another Havoc server**: paste a transfer key, pick the sites, done
-- Files, databases (users keep their passwords), PHP and site settings, custom Nginx rules (admin-only rules wait for one-click approval), aliases, redirects, the site's cron jobs and the SSL certificate; the owner is created with the same panel password
+- Move sites **from another Havoc server**: paste a transfer key, pick the sites, done; a key can be limited to chosen sites and to one IP address
+- Files, databases (users keep their passwords), PHP and site settings, Nginx rules (admin-only rules wait for approval), aliases, redirects, cron jobs and the SSL certificate
 - Resumable, checksum-verified download; failed sites are rolled back and can be retried; nothing changes on the old server
 
 </td>
 <td width="50%" valign="top">
 
-### 🧩 Add-ons (one-click install / uninstall)
-- **Redis**: memory limit, eviction policy, persistence, random password, PHP extension
-- **Meilisearch**: official release with checksum check, master key, indexing memory; **per-site search**: each site gets its own index prefix and two keys that only work for its indexes, included in backups and transfers
-- **Memcached**: cache size, connections, statistics, empty cache, PHP extension
-- **PostgreSQL**: one-click install next to MariaDB (localhost only), databases each with their own owner and generated password (shown once, with a connection URL), new password, delete with typed confirmation, memory and connection settings with automatic rollback, PHP extension (pgsql, pdo_pgsql)
-- **Run programs from PHP, per site** (admin opt-in under Site → Security): for sites that call ffmpeg, ImageMagick and the like during a web request; disabled for every other site
-- **E-mail** (add-on): Postfix + Dovecot + Rspamd with mailboxes, forwarders, quota, spam filter, DKIM and the needed DNS records per site, and Roundcube webmail that can be switched on and off
-- **WireGuard VPN**: your own VPN through the server for phones and computers; devices added by name, QR code or config file, last connection and traffic per device
-- **FFmpeg**: one-click install with the common codecs (H.264, H.265, VP9, AV1, AAC, MP3, Opus, WebP), encoder check and ready-to-use cron examples for thumbnails and MP4 conversion
-- **Fail2ban**: protects SSH/SFTP, FTP and the panel login; rules, whitelist, ban / unban from the panel
-- **Node.js**: 22 / 24 / 26 LTS from NodeSource, version switch, pm2 / yarn / pnpm
+### ✉️ E-mail & VPN (add-ons)
+- **E-mail**: Postfix, Dovecot and Rspamd with mailboxes, forwarders, quota, spam filter (spam goes to Junk) and **DKIM** signing, also for mail the sites send with PHP's `mail()`
+- Per site: turn mail on, add mailboxes and forwarders, and see the needed **MX, SPF, DKIM and DMARC** records with a live check (added automatically when the panel hosts the DNS)
+- **Roundcube webmail** at `https://<panel>/webmail/`, switched on and off with one click
+- **WireGuard VPN**: your own VPN through the server for phones and computers; devices by name, **QR code** or config file, last connection and traffic per device
 
-### 🔔 Monitoring & notifications
-- **Dashboard** with the server's IP addresses, OS, live CPU, load, network, memory and free disk
-- **Processes** page: live list with per-user totals; end runaway processes of hosting accounts
-- **Alerts by e-mail (SMTP) and Telegram**: full disks, high memory or load, stopped services, expiring SSL certificates, failed backups, new panel versions; reminders and "resolved" messages
-- Server monitor, service control, resource limits, traffic statistics with CSV export
+### 🧩 More add-ons (one-click install / uninstall)
+- **Redis** and **Memcached** for caching, with memory, eviction and PHP extension settings
+- **Meilisearch** with **per-site search**: each site gets its own indexes and keys, included in backups and transfers
+- **PostgreSQL** next to MariaDB: databases with their own owner and password, memory and connection settings
+- **FFmpeg** with the common codecs and ready-to-use cron examples; per site, an admin can allow sites to **run programs from PHP** (ffmpeg, ImageMagick…)
+- **Node.js** 22 / 24 / 26 LTS with pm2 / yarn / pnpm, and **Fail2ban** for SSH, FTP and the panel login
 
 ### 🗄️ Databases, DNS & FTP
-- MariaDB databases and users, remote access per database, **databases assigned to sites** (also detected automatically from config files)
-- **Web server settings**: performance, gzip, browser cache and a per-site **page cache** (Nginx FastCGI cache / LSCache) for Nginx, OpenLiteSpeed and LiteSpeed Enterprise
-- **MySQL queries**: live list of running queries and connections; stop long queries one by one, selected or by rule
-- **System updates**: security and PHP updates of the server checked twice a day, warning on the dashboard and a notification when new ones appear; install them (security + PHP only, or all) with one click, PHP of every site restarted afterwards; update the web servers (Nginx, OpenLiteSpeed, LiteSpeed Enterprise), MariaDB, each PHP version and the add-ons (Redis, Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg, Meilisearch, phpMyAdmin) one by one
-- **Resource usage**: memory and CPU per service (MariaDB, Meilisearch, Redis, web server…) and per site, with reclaimable file cache shown apart; change a site's RAM / CPU limits and PHP workers right there
-- **PHP workers per site**: pm mode (ondemand / dynamic / static), max_children, idle time, max requests, and RAM / CPU limits (package value, own value or unlimited)
-- **Applications**: run a long-lived process (e.g. a Go game server using WebSocket) behind a site's domain — the vhost becomes a reverse proxy (WebSocket upgrade, 1-hour timeouts, SSL and the ACME challenge preserved), deploys are versioned and health-checked with automatic rollback, and the whole lifecycle (deploy, logs, HTTP test on the app or through nginx, vhost access/error logs, env, exec) is exposed to the Claude connector so a remote assistant can ship and test without SSH
-- **Live site preview**: open any site on this server as it runs here, also before its DNS points here (`https://<panel>:<panel port>/preview/<domain>/`), log in to its admin and work in it; forms and editors save the real domain, never the preview address
-- **Change domain name**: move a site to a new name in one step: folder, web server and PHP configuration, logs, subdomains, FTP, cron, DNS zone and SSL follow; the old name can stay as a 301 redirect; WordPress addresses are replaced in the database after an automatic backup
-- **One-click phpMyAdmin**: opens a site's database without a password, with a temporary login for that database only
-- **MariaDB performance tuning** with RAM-based profiles and automatic rollback
-- Authoritative **DNS** (BIND9) with record validation
-- **FTP** (Pure-FTPd, TLS) and **SFTP** (chrooted) accounts
+- MariaDB databases and users, remote access per database, **databases assigned to sites** (also detected automatically)
+- **One-click phpMyAdmin** with a temporary login for that database only
+- **MySQL queries**: running queries and connections; stop long ones by hand or by rule
+- Authoritative **DNS** (BIND9) with record validation; **FTP** (Pure-FTPd, TLS) and **SFTP** (chrooted) accounts
+
+### ⚙️ Server
+- **PHP versions**: every version since 7.0 with its support dates; install, remove, and choose the version the panel runs on
+- **System updates**: security and PHP updates checked twice a day and installed with one click; web servers, MariaDB, PHP and add-ons updated one by one
+- **Resource usage** per service and per site, **PHP workers** and RAM / CPU limits per site
+- Web server performance, gzip, browser cache and a per-site **page cache**; **MariaDB tuning** with RAM-based profiles and automatic rollback
+
+### 🔔 Monitoring & notifications
+- **Dashboard** with IP addresses, OS, live CPU, load, network, memory and disk
+- **Processes** with per-user totals; end runaway processes of hosting accounts
+- **Alerts by e-mail and Telegram**: full disks, high memory or load, stopped services, expiring certificates, failed backups, new versions
+- Service control, resource limits, traffic statistics with CSV export
 
 ### 🔐 Security
 - Admin / reseller / user roles with strict tenant isolation
 - **Two-factor authentication (TOTP)**, brute-force protection, audit log
 - CSRF protection, strict Content-Security-Policy, prepared statements, Argon2id
 - **ModSecurity WAF** with OWASP CRS, **firewall** (ufw) with lock-out protection
-- Privileged actions run through a small, whitelisted root helper; the web panel itself runs unprivileged
+- Privileged actions go through a small, whitelisted root helper; the panel itself runs unprivileged
 
 ### 🏢 For hosting companies
-- **Resellers**, hosting packages with CPU / RAM / disk / bandwidth limits
+- **Resellers** and hosting packages with CPU / RAM / disk / bandwidth / mailbox limits
 - **White-label**: your own name, logo, colour and panel domain
-- **[REST API](#-rest-api)** with token access and an OpenAPI description
+- **[REST API](#-rest-api)** with tokens and an OpenAPI description
 - **One-click self-update** from GitHub Releases, optionally automatic
 - English & Turkish interface, light & dark theme, mobile friendly
 
@@ -145,44 +145,40 @@ Contributions back to the project are very welcome, but never required.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/applications.png" alt="Applications"><br><sub><b>Applications</b>: run a long-lived process behind a site — status, health, versioned releases with one-click rollback, masked env, and live logs.</sub></td>
-<td width="50%"><img src="docs/screenshots/applications-new.png" alt="New application"><br><sub><b>New application</b>: bind a process to a site's domain; its vhost becomes a reverse proxy with WebSocket support and health-gated deploys.</sub></td>
+<td width="50%"><img src="docs/screenshots/domains.png" alt="Domains"><br><sub><b>Domains</b>: add sites with automatic SSL; sort the list by newest, oldest or name.</sub></td>
+<td width="50%"><img src="docs/screenshots/domain.png" alt="Site page"><br><sub><b>Site page</b>: a summary and one icon per settings page: files, logs, e-mail, cron jobs, PHP, SSL, security, Nginx rules and more.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/domain.png" alt="Domain settings"><br><sub><b>Site page</b>: a summary and one icon per settings page (files, logs, WordPress, PHP, SSL, security, Nginx rules, aliases, redirects, databases, search).</sub></td>
-<td width="50%"><img src="docs/screenshots/domain-dark.png" alt="Dark theme"><br><sub><b>Dark theme</b>: every page, remembered per user (here: a site's PHP page with the page switcher).</sub></td>
+<td width="50%"><img src="docs/screenshots/mail-site.png" alt="Mailboxes"><br><sub><b>E-mail per site</b>: mailboxes with size and login switch, forwarders; the DNS records are checked on the same page.</sub></td>
+<td width="50%"><img src="docs/screenshots/addon-mail.png" alt="E-mail add-on"><br><sub><b>E-mail add-on</b>: Postfix, Dovecot and Rspamd status, Roundcube webmail on / off, delivery checks.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/site-transfer.png" alt="Site transfer"><br><sub><b>Site transfer</b>: paste the other panel's transfer key, pick sites, their databases and search indexes, and move them.</sub></td>
-<td width="50%"><img src="docs/screenshots/cloud-backup.png" alt="Cloud backups"><br><sub><b>Cloud backups</b>: Google Drive, OneDrive, Dropbox, SFTP, FTP or S3, with optional encryption.</sub></td>
+<td width="50%"><img src="docs/screenshots/wireguard.png" alt="WireGuard VPN"><br><sub><b>WireGuard VPN</b>: add a device, scan its QR code; last connection and traffic per device.</sub></td>
+<td width="50%"><img src="docs/screenshots/addons.png" alt="Add-ons"><br><sub><b>Add-ons</b>: Redis, Meilisearch, Memcached, Fail2ban, Node.js, PostgreSQL, FFmpeg, WireGuard and E-mail, installed and removed with one click.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/databases.png" alt="Databases"><br><sub><b>Databases</b>: each database belongs to a site (or is assigned automatically) and opens in phpMyAdmin with one click, no password.</sub></td>
-<td width="50%"><img src="docs/screenshots/site-search.png" alt="Per-site search"><br><sub><b>Per-site search</b>: Meilisearch indexes and keys that only work for that site, included in backups and transfers.</sub></td>
+<td width="50%"><img src="docs/screenshots/applications-list.png" alt="Applications"><br><sub><b>Applications</b>: bind a long-running process to a site's domain; its site becomes a reverse proxy with WebSocket support.</sub></td>
+<td width="50%"><img src="docs/screenshots/applications.png" alt="Application details"><br><sub><b>Application details</b>: state, health, uptime, memory, deploys and releases with one-click rollback.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/addons.png" alt="Add-ons"><br><sub><b>Add-ons</b>: Redis, Meilisearch, Memcached, Fail2ban, Node.js, PostgreSQL and FFmpeg, installed and removed with one click.</sub></td>
-<td width="50%"><img src="docs/screenshots/fail2ban.png" alt="Fail2ban"><br><sub><b>Fail2ban</b>: protection for SSH, FTP and the panel login, with ban list, unban and whitelist.</sub></td>
+<td width="50%"><img src="docs/screenshots/backups.png" alt="Backups"><br><sub><b>Backups</b>: back up now or on a schedule, keep the last N, store on Google Drive and other clouds, with or without a local copy.</sub></td>
+<td width="50%"><img src="docs/screenshots/cron.png" alt="Cron jobs"><br><sub><b>Cron jobs</b>: each job belongs to a site, with next run times, output log, <i>Run now</i> and pause.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/notifications.png" alt="Notifications"><br><sub><b>Notifications</b>: e-mail and Telegram alerts for disks, services, SSL, backups and updates.</sub></td>
-<td width="50%"><img src="docs/screenshots/processes.png" alt="Processes"><br><sub><b>Processes</b>: live process list with per-user totals; end runaway account processes.</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/claude-connector.png" alt="Claude connector"><br><sub><b>Claude connector</b>: approve Claude once, then manage your sites by chatting.</sub></td>
-<td width="50%"><img src="docs/screenshots/redis.png" alt="Add-on settings"><br><sub><b>Add-on settings</b>: every add-on has its own page with status and settings.</sub></td>
+<td width="50%"><img src="docs/screenshots/site-transfer.png" alt="Site transfer"><br><sub><b>Site transfer</b>: connect with the other panel's key, or create a key limited to chosen sites and an IP address.</sub></td>
+<td width="50%"><img src="docs/screenshots/databases.png" alt="Databases"><br><sub><b>Databases</b>: each database belongs to a site and opens in phpMyAdmin with one click.</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/file-manager.png" alt="File manager"><br><sub><b>File manager</b>: upload, edit, compress, extract and set permissions.</sub></td>
-<td width="50%"><img src="docs/screenshots/code-editor.png" alt="Code editor"><br><sub><b>Code editor</b>: syntax highlighting, <kbd>Ctrl</kbd>+<kbd>S</kbd> to save.</sub></td>
+<td width="50%"><img src="docs/screenshots/log-viewer.png" alt="Live log viewer"><br><sub><b>Live log viewer</b>: access, error and PHP logs with filters, pause and download.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/web-server.png" alt="Web server selection"><br><sub><b>Web server selection</b>: Nginx, OpenLiteSpeed or LiteSpeed Enterprise.</sub></td>
-<td width="50%"><img src="docs/screenshots/log-viewer.png" alt="Live log viewer"><br><sub><b>Live log viewer</b>: access, error and PHP logs with filters.</sub></td>
+<td width="50%"><img src="docs/screenshots/notifications.png" alt="Notifications"><br><sub><b>Notifications</b>: e-mail and Telegram alerts for disks, services, SSL, backups and updates.</sub></td>
+<td width="50%"><img src="docs/screenshots/domain-dark.png" alt="Dark theme"><br><sub><b>Dark theme</b>: every page, remembered per user.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/cron.png" alt="Cron jobs"><br><sub><b>Cron jobs</b>: presets, schedule builder and next run times.</sub></td>
-<td width="50%"><img src="docs/screenshots/mariadb-tuning.png" alt="MariaDB tuning"><br><sub><b>MariaDB tuning</b>: profiles calculated from the server's memory.</sub></td>
+<td width="50%"><img src="docs/screenshots/claude-connector.png" alt="Claude connector"><br><sub><b>Claude connector</b>: approve Claude once, then manage your sites by chatting.</sub></td>
+<td width="50%"></td>
 </tr>
 </table>
 
@@ -329,7 +325,8 @@ After logging in for the first time:
 6. **Get alerts**: *Monitoring → Notifications*: enter an SMTP account and/or a Telegram bot, click *Send test*, choose what to report.
 7. **Set up backups**: *Backups*: connect Google Drive, OneDrive or Dropbox (or S3 / FTP / SFTP), then schedule daily backups and choose how many to keep.
 8. **Moving from another Havoc server?** On the old server: *Site transfer → Create transfer key*. On the new one: *Site transfer*, paste the key, pick the sites.
-9. **Optional**: install Redis or Memcached for caching, Meilisearch for search, Node.js for build tools, PostgreSQL for applications that need it, and connect Claude (see above).
+9. **E-mail for your sites?** *Add-ons → E-mail → Install*, then on a site's page: *E-mail → Turn on*, add the DNS records it lists and create mailboxes.
+10. **Optional**: Redis or Memcached for caching, Meilisearch for search, WireGuard for your own VPN, FFmpeg for video, Node.js and PostgreSQL for applications, and connect Claude (see above).
 
 ---
 
@@ -343,7 +340,7 @@ Browser ──HTTPS──▶ havoc-panel-nginx ──▶ havoc-panel-fpm  (user 
                                          havocctl (root helper, strict validation)
                                               ├── web server driver: Nginx │ OpenLiteSpeed │ LiteSpeed
                                               ├── PHP-FPM master per site (own Linux user, cgroup limits)
-                                              └── MariaDB, BIND9, Pure-FTPd, ufw, certbot, add-ons, …
+                                              └── MariaDB, BIND9, Pure-FTPd, ufw, certbot, Postfix/Dovecot, add-ons, …
 
 havoc-alerts.timer (every 5 min, user "havoc") ──▶ server checks ──▶ e-mail / Telegram
 ```
@@ -366,7 +363,7 @@ Havoc WEB Panel is **beta software (0.x)**. The panel has been installed and use
 
 Known limitations:
 - OpenLiteSpeed and LiteSpeed Enterprise support is new and has not yet been tested widely on real servers.
-- E-mail server available as an add-on (Postfix, Dovecot, Rspamd, Roundcube).
+- The e-mail add-on is new: test sending and receiving on your server (reverse DNS and outgoing port 25 are checked on its page) before moving important mailboxes.
 
 See the [changelog](CHANGELOG.md) for what changed in each version.
 

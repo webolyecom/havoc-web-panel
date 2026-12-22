@@ -17,7 +17,7 @@ final class MailService
 
     public static function installed(): bool
     {
-        return is_file('/etc/havoc/mail/.configured');
+        return is_file('/etc/havoc-mail/.configured');
     }
 
     /** Host name of the mail server: the panel address. */
