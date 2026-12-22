@@ -18,7 +18,7 @@ $small = 'whitespace-nowrap px-2.5 py-1 text-xs';
       <span class="badge <?= $running ? 'badge-warn' : ($s['state'] === 'done' ? 'badge-ok' : 'badge-err') ?>"><?= e(t('osu.st_' . ($running ? 'running' : ($s['state'] === 'done' ? 'done' : 'failed')))) ?></span></p>
     <?php if ($running): ?><p class="mb-2 text-xs text-slate-500"><?= e(t('phpv.running_hint')) ?></p><?php endif; ?>
     <details<?= $running ? ' open' : '' ?>><summary class="cursor-pointer text-sm text-slate-500"><?= e(t('osu.show_log')) ?></summary>
-      <pre class="mt-2 max-h-80 overflow-auto rounded-lg bg-ink-950 p-3 text-xs leading-relaxed text-slate-200"><?= e($s['log']) ?></pre></details>
+      <pre data-tail class="mt-2 max-h-80 overflow-auto rounded-lg bg-ink-950 p-3 text-xs leading-relaxed text-slate-200"><?= e($s['log']) ?></pre></details>
   </section>
 <?php endif; ?>
 

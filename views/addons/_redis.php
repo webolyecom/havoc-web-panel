@@ -3,7 +3,7 @@
     <div class="flex items-center justify-between"><h2 class="h2">Redis <?php if (!empty($r['version'])): ?><span class="text-sm font-normal text-slate-400">v<?= e($r['version']) ?></span><?php endif; ?></h2>
       <span class="badge <?= !empty($r['installed']) && $rOn && !$rJob ? 'badge-ok' : 'badge-warn' ?>"><?= e($rJob ? t('stack.working') : (!empty($r['installed']) ? ($r['active'] ?? '—') : t('stack.not_installed_short'))) ?></span></div>
     <?php if ($rJob): ?><div data-autorefresh></div><?php endif; ?>
-    <?php if (!empty($r['log']) && ($rJob || ($r['job'] ?? '') === 'failed')): ?><pre class="max-h-48 overflow-auto rounded bg-slate-900 p-3 text-xs text-green-300"><?= e($r['log']) ?></pre><?php endif; ?>
+    <?php if (!empty($r['log']) && ($rJob || ($r['job'] ?? '') === 'failed')): ?><pre data-tail class="max-h-48 overflow-auto rounded bg-slate-900 p-3 text-xs text-green-300"><?= e($r['log']) ?></pre><?php endif; ?>
     <?php if (empty($r['installed'])): ?>
       <p class="text-sm text-slate-500"><?= e(t('stack.redis_install_hint')) ?></p>
       <?php if (!$rJob): ?>

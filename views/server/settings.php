@@ -114,10 +114,10 @@
       <p class="text-sm font-medium"><?= e(t('update.log')) ?> <span class="badge <?= $stBadge[$state] ?? '' ?>"><?= e(t('update.st_' . $state)) ?></span>
         <?php if (!empty($upd['time'])): ?><span class="text-xs text-slate-500"><?= e(str_replace(['T', 'Z'], [' ', ' UTC'], (string)$upd['time'])) ?></span><?php endif; ?></p>
       <?php if ($running || $state === 'failed'): ?>
-        <pre class="max-h-80 overflow-auto rounded-lg bg-ink-950 p-3 text-xs leading-relaxed text-slate-200"><?= e((string)$upd['log']) ?></pre>
+        <pre data-tail class="max-h-80 overflow-auto rounded-lg bg-ink-950 p-3 text-xs leading-relaxed text-slate-200"><?= e((string)$upd['log']) ?></pre>
       <?php else: ?>
         <details><summary class="cursor-pointer text-sm text-slate-500"><?= e(t('update.show_log')) ?></summary>
-        <pre class="mt-2 max-h-80 overflow-auto rounded-lg bg-ink-950 p-3 text-xs leading-relaxed text-slate-200"><?= e((string)$upd['log']) ?></pre></details>
+        <pre data-tail class="mt-2 max-h-80 overflow-auto rounded-lg bg-ink-950 p-3 text-xs leading-relaxed text-slate-200"><?= e((string)$upd['log']) ?></pre></details>
       <?php endif; ?>
       <?php if ($running): ?><div data-autorefresh></div><?php endif; ?>
     </div>

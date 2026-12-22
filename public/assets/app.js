@@ -77,7 +77,17 @@
   });
 
   // pages with running background jobs refresh themselves
-  if ($('[data-autorefresh]')) setTimeout(() => location.reload(), 5000);
+  // job output panes show their newest lines
+  document.querySelectorAll('[data-tail]').forEach((el) => { el.scrollTop = el.scrollHeight; });
+
+  // pages with a running job reload themselves. The panel restarts during its own update,
+  // so reload only once the page answers (a reload into that moment left the browser on "502 Bad Gateway").
+  if ($('[data-autorefresh]')) {
+    const reloadWhenUp = () => fetch(location.href, { cache: 'no-store', credentials: 'same-origin' })
+      .then((r) => (r.ok ? location.reload() : setTimeout(reloadWhenUp, 3000)))
+      .catch(() => setTimeout(reloadWhenUp, 3000));
+    setTimeout(reloadWhenUp, 5000);
+  }
 
   // snippet buttons: append a ready-made block to a textarea
   document.querySelectorAll('[data-snippet]').forEach((b) => b.addEventListener('click', () => {

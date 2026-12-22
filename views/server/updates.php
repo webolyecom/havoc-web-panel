@@ -40,10 +40,10 @@ $when = static fn(int $ts) => $ts ? date('Y-m-d H:i', $ts) : '–';
       <?php if (!$running && $s['finished'] !== ''): ?><span class="text-xs text-slate-500"><?= e(str_replace(['T', 'Z'], [' ', ' UTC'], $s['finished'])) ?></span><?php endif; ?></p>
     <?php if ($running): ?>
       <p class="mb-2 text-xs text-slate-500"><?= e(t('osu.running_hint')) ?></p>
-      <pre class="max-h-96 overflow-auto rounded-lg bg-ink-950 p-3 text-xs leading-relaxed text-slate-200"><?= e($s['log']) ?></pre>
+      <pre data-tail class="max-h-96 overflow-auto rounded-lg bg-ink-950 p-3 text-xs leading-relaxed text-slate-200"><?= e($s['log']) ?></pre>
     <?php else: ?>
       <details><summary class="cursor-pointer text-sm text-slate-500"><?= e(t('osu.show_log')) ?></summary>
-        <pre class="mt-2 max-h-96 overflow-auto rounded-lg bg-ink-950 p-3 text-xs leading-relaxed text-slate-200"><?= e($s['log']) ?></pre></details>
+        <pre data-tail class="mt-2 max-h-96 overflow-auto rounded-lg bg-ink-950 p-3 text-xs leading-relaxed text-slate-200"><?= e($s['log']) ?></pre></details>
     <?php endif; ?>
   </section>
 <?php endif; ?>
