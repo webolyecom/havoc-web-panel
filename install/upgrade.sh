@@ -98,6 +98,9 @@ if systemctl is-active --quiet nginx; then systemctl reload nginx || true; fi
 if [ -f /etc/havoc/mail/.configured ]; then   # e-mail add-on: rewrite Postfix/Dovecot/Rspamd settings of this version
   /opt/havoc/ctl/havocctl mail.configure <<< '{}' >/dev/null 2>&1 || echo "Note: the mail server settings could not be refreshed (Add-ons > E-mail)."
 fi
+if [ -f /etc/havoc/nginx/conf.d/webmail.conf ]; then   # webmail on: rewrite its web server settings of this version
+  /opt/havoc/ctl/havocctl webmail.enable <<< '{}' >/dev/null 2>&1 || echo "Note: the webmail settings could not be refreshed (Add-ons > E-mail)."
+fi
 if [ -f /opt/havoc-pma/index.php ]; then   # phpMyAdmin: one-click login and session settings (idempotent)
   /opt/havoc/ctl/havocctl pma.sso_setup <<< '{}' >/dev/null 2>&1 || echo "Note: phpMyAdmin session settings could not be applied."
 fi
