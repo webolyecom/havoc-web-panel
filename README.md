@@ -10,7 +10,7 @@ Manage websites, PHP versions, SSL, databases, e-mail, files, backups, DNS, FTP/
 from one clean interface, or simply ask Claude to do it. No license fees, ever.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-0b7fa0.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.15.3-0b7fa0.svg)
+![Version](https://img.shields.io/badge/version-0.16.0-0b7fa0.svg)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777bb4.svg)
 ![Debian](https://img.shields.io/badge/Debian-12%20%7C%2013-a81d33.svg)
 ![Status](https://img.shields.io/badge/status-beta-f59e0b.svg)
@@ -75,6 +75,7 @@ Contributions back to the project are very welcome, but never required.
 
 ### 📁 Files & logs
 - **File manager** with a code editor, drag-and-drop uploads up to 2 GB, zip / tar.gz, search and bulk permissions
+- **Download from URL**: the server fetches a file straight into the site in the background (up to 2 GB, with progress, stoppable); internal and private addresses are refused
 - **Log center**: access, error and PHP logs of every site, live viewer with filters, download and cleanup
 
 ### ⏱️ Cron jobs & backups
@@ -169,7 +170,7 @@ Contributions back to the project are very welcome, but never required.
 <td width="50%"><img src="docs/screenshots/databases.png" alt="Databases"><br><sub><b>Databases</b>: each database belongs to a site and opens in phpMyAdmin with one click.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/file-manager.png" alt="File manager"><br><sub><b>File manager</b>: upload, edit, compress, extract and set permissions.</sub></td>
+<td width="50%"><img src="docs/screenshots/file-manager.png" alt="File manager"><br><sub><b>File manager</b>: upload, download from a URL, edit, compress, extract and set permissions.</sub></td>
 <td width="50%"><img src="docs/screenshots/log-viewer.png" alt="Live log viewer"><br><sub><b>Live log viewer</b>: access, error and PHP logs with filters, pause and download.</sub></td>
 </tr>
 <tr>
@@ -320,7 +321,7 @@ After logging in for the first time:
 1. **Secure your account**: *Settings* → change the password and turn on **two-factor authentication**.
 2. **Give the panel a name**: *Panel settings → Panel address and certificate*: enter a host name such as `panel.example.com` (A record pointing to the server) and click *Get certificate*. The panel is then reachable at `https://panel.example.com` with a trusted certificate (needed for the Claude connector).
 3. **Add a website**: *Domains → Add domain*. Point the domain's DNS to the server; a Let's Encrypt certificate is requested automatically. On the domain page choose the PHP version or click **Install WordPress**.
-4. **Upload your files**: with the *File Manager*, FTP/SFTP accounts or a one-time *Upload link*.
+4. **Upload your files**: with the *File Manager* (also *Download from URL*), FTP/SFTP accounts or a one-time *Upload link*.
 5. **Protect the server**: *Add-ons → Fail2ban → Install*, then add your own IP address to the whitelist.
 6. **Get alerts**: *Monitoring → Notifications*: enter an SMTP account and/or a Telegram bot, click *Send test*, choose what to report.
 7. **Set up backups**: *Backups*: connect Google Drive, OneDrive or Dropbox (or S3 / FTP / SFTP), then schedule daily backups and choose how many to keep.

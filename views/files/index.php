@@ -3,7 +3,8 @@ $keys = ['new_folder', 'new_file', 'upload', 'search_ph', 'copy', 'move', 'compr
     'open', 'preview', 'name', 'size', 'modified', 'permissions', 'empty', 'confirm_delete', 'folder_name', 'file_name', 'target_folder',
     'archive_name', 'format', 'file_mode', 'dir_mode', 'recursive', 'apply', 'cancel', 'save', 'saved', 'unsaved', 'close_unsaved', 'loading',
     'uploading', 'uploaded', 'upload_failed', 'drop_here', 'selected', 'results', 'results_limited', 'no_results', 'back_to_folder',
-    'done', 'too_big_edit', 'select_hint', 'copy_done', 'move_done', 'root'];
+    'done', 'too_big_edit', 'select_hint', 'copy_done', 'move_done', 'root',
+    'fetch', 'fetch_url', 'fetch_name', 'fetch_overwrite', 'fetch_hint', 'fetch_bad_url', 'fetching', 'fetched', 'fetch_failed', 'fetch_cancel'];
 $tr = [];
 foreach ($keys as $k) {
     $tr[$k] = t('fm.' . $k);
@@ -26,6 +27,7 @@ foreach ($keys as $k) {
     <button type="button" class="btn" data-act="mkdir">+ <?= e($tr['new_folder']) ?></button>
     <button type="button" class="btn-ghost border border-slate-300 dark:border-slate-700" data-act="touch">+ <?= e($tr['new_file']) ?></button>
     <label class="btn-ghost cursor-pointer border border-slate-300 dark:border-slate-700">⬆ <?= e($tr['upload']) ?><input type="file" multiple class="hidden" id="fm-upload"></label>
+    <button type="button" class="btn-ghost border border-slate-300 dark:border-slate-700" data-act="fetch">⇣ <?= e($tr['fetch']) ?></button>
     <div class="ml-auto flex items-center gap-2">
       <input type="search" class="input w-48 py-1.5 sm:w-64" id="fm-search" placeholder="<?= e($tr['search_ph']) ?>" autocomplete="off">
     </div>

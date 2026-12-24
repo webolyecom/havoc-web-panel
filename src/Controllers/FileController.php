@@ -8,7 +8,8 @@ use Havoc\Core\{Audit, Ctl, Response, Scope};
 final class FileController extends Controller
 {
     private const OPS = ['list', 'read', 'write', 'mkdir', 'touch', 'delete', 'rename', 'chmod', 'zip', 'unzip', 'upload',
-        'copy', 'move', 'search', 'chmodr', 'targz', 'untar', 'chunk', 'preview'];
+        'copy', 'move', 'search', 'chmodr', 'targz', 'untar', 'chunk', 'preview',
+        'fetch_start', 'fetch_list', 'fetch_cancel'];
     private const MUTATING = ['write', 'mkdir', 'touch', 'delete', 'rename', 'chmod', 'zip', 'unzip', 'upload', 'copy', 'move', 'chmodr', 'targz', 'untar', 'chunk'];
 
     private function domain(): array
@@ -76,7 +77,23 @@ final class FileController extends Controller
             return Response::json(['error' => 'Unknown operation'], 422);
         }
         $args = is_array($b['args'] ?? null) ? $b['args'] : [];
+        $base = ['account' => 'hv' . $d['user_id'], 'domain' => $d['name']];
         try {
+            // downloads from a URL run in the background (havocctl starts them as the site's own user)
+            if ($op === 'fetch_start') {
+                $url = trim((string)($args['url'] ?? ''));
+                $path = (string)($args['path'] ?? '');
+                $r = Ctl::call('fs.fetch_start', $base + ['url' => $url, 'path' => $path, 'overwrite' => !empty($args['overwrite'])]);
+                $shown = preg_replace('/[?#].*$/s', '', $url);
+                Audit::log('file.fetch', $d['name'], ['path' => mb_substr($path, 0, 300), 'url' => mb_substr((string)$shown, 0, 300)]);
+                return Response::json($r);
+            }
+            if ($op === 'fetch_list') {
+                return Response::json(Ctl::call('fs.fetch_list', $base));
+            }
+            if ($op === 'fetch_cancel') {
+                return Response::json(Ctl::call('fs.fetch_cancel', $base + ['id' => (string)($args['id'] ?? '')]) ?: new \stdClass());
+            }
             set_time_limit(660);
             $data = Ctl::call('fs.exec', ['account' => 'hv' . $d['user_id'], 'domain' => $d['name'], 'op' => $op, 'args' => $args], 600);
             if (in_array($op, self::MUTATING, true) && ($op !== 'chunk' || !empty($args['final']))) {
