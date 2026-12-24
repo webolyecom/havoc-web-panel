@@ -227,6 +227,24 @@
       await call(v.fmt === 'zip' ? 'zip' : 'targz', { paths: [...sel], dest: v.fmt === 'zip' ? dest + '.zip' : dest + '.tar.gz' });
       toast(T.done); load();
     }),
+    fetch: act(async () => {
+      const v = await modal(T.fetch, (b) => {
+        const u = field(b, T.fetch_url, '', { type: 'url', placeholder: 'https://' });
+        const n = field(b, T.fetch_name, '');
+        let typed = false;
+        n.addEventListener('input', () => { typed = true; });
+        u.addEventListener('input', () => { if (!typed) n.value = urlName(u.value.trim()); });
+        const l = h('label', 'flex items-start gap-2 text-sm'); const o = h('input', 'mt-0.5'); o.type = 'checkbox';
+        l.append(o, h('span', null, T.fetch_overwrite)); b.append(l);
+        b.append(h('p', 'text-xs text-slate-500', T.fetch_hint));
+        return () => ({ url: u.value.trim(), name: (n.value.trim() || urlName(u.value.trim()) || 'download').replace(/^\/+/, ''), overwrite: o.checked });
+      }, T.fetch);
+      if (!v) return;
+      if (!/^https?:\/\/\S+$/i.test(v.url)) throw new Error(T.fetch_bad_url);
+      const r = await call('fetch_start', { url: v.url, path: join(cwd, v.name), overwrite: v.overwrite });
+      expected.set(r.id, Date.now() + 30000);
+      pollJobs();
+    }),
     delete: act(async () => {
       if (!(await confirmBox(T.delete, T.confirm_delete.replace(':n', sel.size)))) return;
       await call('delete', { paths: [...sel] }); load();
@@ -278,6 +296,56 @@
     for (const f of files) await uploadOne(f, dir);   // sequential: keeps chunk order and server load predictable
     if (cwd === dir && !searchMode) load(dir);
   };
+  // ---------- downloads from a URL (the server downloads in the background; progress survives a page reload) ----------
+  const STEPS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  const setBar = (fill, p) => { const s = STEPS.reduce((a, x) => (p >= x ? x : a), 0); fill.className = 'h-1.5 rounded bg-brand transition-all ' + (s === 100 ? 'w-full' : s === 0 ? 'w-0' : `w-[${s}%]`); };
+  const urlName = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').filter(Boolean).pop() || ''); } catch (_) { return ''; } };
+  const jobRows = new Map();
+  const expected = new Map();   // started here, not reported yet: id -> give-up time
+  const dismissed = new Set();  // closed here; the server may list them once more
+  let pollTimer = null;
+  const dropJob = (id) => { dismissed.add(id); const r = jobRows.get(id); if (r) r.row.remove(); jobRows.delete(id); };
+  const showJob = (j) => {
+    let r = jobRows.get(j.id);
+    if (!r) {
+      const row = h('div', 'card space-y-1 p-3 text-xs');
+      const top = h('div', 'flex items-center justify-between gap-2');
+      const name = h('span', 'min-w-0 flex-1 truncate', j.path.split('/').pop()); name.title = j.url;
+      const pct = h('span', 'shrink-0');
+      const x = h('button', 'shrink-0 px-1 text-slate-500 hover:text-red-600', '✕');
+      x.type = 'button'; x.title = T.fetch_cancel; x.setAttribute('aria-label', T.fetch_cancel);
+      x.addEventListener('click', act(async () => { await call('fetch_cancel', { id: j.id }); dropJob(j.id); }));
+      top.append(name, pct, x);
+      const bar = h('div', 'h-1.5 rounded bg-slate-200 dark:bg-slate-800'); const fill = h('div', 'h-1.5 w-0 rounded bg-brand'); bar.append(fill);
+      const msg = h('div', 'hidden break-words text-red-600');
+      row.append(top, bar, msg); $('fm-uploads').append(row);
+      r = { row, pct, fill, msg, state: null };
+      jobRows.set(j.id, r);
+    }
+    if (j.state === 'running') {
+      const p = j.total > 0 ? Math.min(99, Math.floor((j.bytes / j.total) * 100)) : null;
+      r.pct.textContent = `${T.fetching} · ${p !== null ? p + '% · ' : ''}${size(j.bytes)}`;
+      setBar(r.fill, p || 0);
+    } else if (j.state === 'done' && r.state !== 'done') {
+      r.pct.textContent = `${T.fetched} · ${size(j.bytes)}`; setBar(r.fill, 100);
+      if (!searchMode && parent(j.path) === cwd) load(cwd);
+      setTimeout(() => { call('fetch_cancel', { id: j.id }).catch(() => {}); dropJob(j.id); }, 4000);
+    } else if (j.state === 'failed' && r.state !== 'failed') {
+      r.pct.textContent = T.fetch_failed; r.row.classList.add('border-red-400');
+      r.msg.textContent = j.error; r.msg.classList.remove('hidden');
+    }
+    r.state = j.state;
+  };
+  const pollJobs = async () => {
+    clearTimeout(pollTimer);
+    let jobs;
+    try { jobs = (await call('fetch_list')).jobs || []; } catch (_) { pollTimer = setTimeout(pollJobs, 5000); return; }
+    jobs.forEach((j) => { expected.delete(j.id); if (!dismissed.has(j.id)) showJob(j); });
+    for (const [id, until] of expected) if (Date.now() > until) { expected.delete(id); toast(T.fetch_failed, true); }
+    if (expected.size || jobs.some((j) => j.state === 'running')) pollTimer = setTimeout(pollJobs, 1500);
+  };
+  pollJobs();
+
   $('fm-upload').addEventListener('change', (e) => { uploadAll([...e.target.files]); e.target.value = ''; });
   const drop = $('fm-drop'), mask = $('fm-dropmask');
   let depth = 0;

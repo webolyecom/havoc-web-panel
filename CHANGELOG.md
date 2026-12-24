@@ -2,6 +2,13 @@
 
 All notable changes to Havoc WEB Panel. The project uses [semantic versioning](https://semver.org/); while in 0.x, minor versions may change behaviour.
 
+## [0.16.0] – 2026-12-24
+### Added
+- **File manager → Download from URL.** Paste the address of a file (http:// or https://) and the server downloads it straight into the current folder; the name is taken from the address and can be changed. The download runs in the background with its progress shown in the file manager (also after leaving and reopening the page) and can be stopped; up to 2 GB, at most 3 at a time per hosting account, redirects followed. It runs as the site's own user. Addresses of the server itself and of private or internal networks are refused, on every redirect too, and the connection is pinned to the checked address. Replacing an existing file is optional and keeps its previous version. The address's query string (which may hold a token) is not shown or logged.
+
+### Changed
+- The Claude connector's *download_file* shares the same downloader: relative redirects (`Location: file.zip`) now work, and up to 5 redirects are followed.
+
 ## [0.15.3] – 2026-12-22
 ### Fixed
 - **"502 Bad Gateway" during a panel update.** While a job runs, the page reloads itself every few seconds; the update restarts the panel's PHP service for a moment, and a reload that landed in that moment left the browser on the web server's error page, without the code that reloads it. The page now checks that the panel answers before it reloads, and waits a little longer when it does not.

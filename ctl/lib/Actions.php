@@ -11,7 +11,7 @@ final class Actions
         'account.ensure', 'account.delete', 'domain.apply', 'domain.delete',
         'ssl.letsencrypt', 'ssl.precheck', 'ssl.install', 'mariadb.status', 'mariadb.tune', 'pma.status', 'pma.install', 'pma.uninstall', 'pma.ticket', 'pma.cleanup', 'pma.sso_setup', 'panel.port_status', 'panel.port_change', 'panel.port_confirm', 'panel.port_revert', 'log.read', 'log.list', 'log.clear', 'log.tail_many', 'log.cat', 'panel.update', 'panel.update_status', 'panel.update_check', 'app.wordpress', 'panel.hostname_ssl', 'panel.hostname_status', 'panel.proxy_apply', 'proc.list', 'proc.signal', 'transfer.sizes', 'transfer.export', 'transfer.export_delete', 'transfer.stage', 'transfer.import_files', 'transfer.import_db', 'transfer.patch', 'transfer.wp_replace', 'transfer.check', 'domain.rename', 'domain.rename_addresses', 'os.check', 'os.status', 'os.upgrade', 'preview.ensure', 'php.overview', 'php.install', 'php.remove', 'php.panel', 'php.pma',
         'app.provision', 'app.deploy', 'app.rollback', 'app.control', 'app.status', 'app.logs', 'app.http', 'app.exec', 'app.env', 'app.env_value', 'app.read_file', 'app.write_file', 'app.destroy', 'app.proxy_log',
-        'fs.cat', 'cron.apply', 'cron.run', 'cron.log', 'usage.scan', 'usage.fpm', 'traffic.scan', 'waf.status', 'waf.install', 'waf.apply', 'waf.log', 'redis.status', 'redis.set', 'redis.install', 'redis.uninstall', 'redis.key', 'addon.overview', 'addon.status', 'addon.install', 'addon.uninstall', 'memcached.set', 'memcached.flush', 'fail2ban.apply', 'fail2ban.ban', 'node.globals', 'pg.set', 'wg.sync', 'wg.qr', 'mail.configure', 'mail.sync', 'mail.dkim', 'mail.usage', 'mail.check', 'mail.purge_mailbox',
+        'fs.cat', 'fs.fetch_start', 'fs.fetch_list', 'fs.fetch_cancel', 'cron.apply', 'cron.run', 'cron.log', 'usage.scan', 'usage.fpm', 'traffic.scan', 'waf.status', 'waf.install', 'waf.apply', 'waf.log', 'redis.status', 'redis.set', 'redis.install', 'redis.uninstall', 'redis.key', 'addon.overview', 'addon.status', 'addon.install', 'addon.uninstall', 'memcached.set', 'memcached.flush', 'fail2ban.apply', 'fail2ban.ban', 'node.globals', 'pg.set', 'wg.sync', 'wg.qr', 'mail.configure', 'mail.sync', 'mail.dkim', 'mail.usage', 'mail.check', 'mail.purge_mailbox',
         'webmail.enable', 'webmail.disable', 'webmail.install', 'pg.db_create', 'pg.db_password', 'pg.db_drop', 'meili.site_enable', 'meili.site_info', 'meili.site_rotate', 'meili.site_disable', 'meili.site_sizes', 'meili.site_import', 'meili.status', 'meili.install', 'meili.uninstall', 'meili.configure', 'meili.key',
         'fw.status', 'fw.enable', 'fw.disable', 'fw.allow', 'fw.ban', 'fw.whitelist', 'fw.preset', 'fw.delete', 'dns.apply', 'dns.delete', 'ftp.create', 'ftp.update', 'ftp.password', 'ftp.delete', 'backup.create', 'backup.restore', 'backup.delete', 'backup.test', 'backup.about', 'fs.exec', 'db.create', 'db.drop', 'db.password', 'db.remote', 'db.bind', 'db.info', 'db.processlist', 'db.kill',
     ];
@@ -770,6 +770,97 @@ final class Actions
             throw new \RuntimeException((string)($res['error'] ?? 'File operation failed'));
         }
         return $res['data'] ?? [];
+    }
+
+    // ---- file manager: background downloads from a URL ------------------------------------------------------
+
+    private const FETCH_RUN = '/run/havoc-fetch';
+    private const FETCH_PARALLEL = 3;
+
+    /** Ids of this account's download jobs that are still running. */
+    private function fetchActive(string $acct): array
+    {
+        [, $o] = Sys::run(['systemctl', 'list-units', '--all', '--plain', '--no-legend', '--type=service', "havoc-fetch-$acct-*"]);
+        $ids = [];
+        foreach (explode("\n", $o) as $line) {
+            $c = preg_split('/\s+/', trim($line));
+            if (preg_match('/^havoc-fetch-' . preg_quote($acct, '/') . '-([a-f0-9]{12})\.service$/', $c[0] ?? '', $m)
+                && in_array($c[2] ?? '', ['active', 'activating', 'reloading'], true)) {
+                $ids[] = $m[1];
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * Starts a download into a site as a transient unit running fsworker as the tenant's own user.
+     * The job (with the full address, which may hold a token) goes to a root-owned folder, in a file only the tenant
+     * can read; unit properties and command lines are visible to every local user.
+     */
+    public function fs_fetch_start(array $a): array
+    {
+        $acct = Validator::account($a['account'] ?? '');
+        $dom  = Validator::domain($a['domain'] ?? '');
+        $root = "/home/$acct/domains/$dom/public_html";
+        if (!is_dir($root)) {
+            throw new \RuntimeException('Account or document root not found');
+        }
+        $url = trim((string)($a['url'] ?? ''));
+        if (strlen($url) > 4000 || !preg_match('#^https?://[^\s]+$#i', $url)) {
+            throw new \InvalidArgumentException('Only http:// and https:// addresses are allowed');
+        }
+        $path = (string)($a['path'] ?? '');
+        if ($path === '' || strlen($path) > 1024 || str_contains($path, "\0")) {
+            throw new \InvalidArgumentException('Target path required');
+        }
+        if (count($this->fetchActive($acct)) >= self::FETCH_PARALLEL) {
+            throw new \RuntimeException('At most ' . self::FETCH_PARALLEL . ' downloads can run at the same time');
+        }
+        $pw = posix_getpwnam($acct) ?: throw new \RuntimeException('Hosting account not found');
+        $id = bin2hex(random_bytes(6));
+        is_dir(self::FETCH_RUN) || mkdir(self::FETCH_RUN, 0711, true);
+        chmod(self::FETCH_RUN, 0711);
+        $job = self::FETCH_RUN . "/$acct-$id.json";
+        $fh = fopen($job, 'x') ?: throw new \RuntimeException('Cannot create the download job');
+        fwrite($fh, (string)json_encode(['root' => $root, 'id' => $id, 'url' => $url, 'path' => $path, 'overwrite' => !empty($a['overwrite'])], JSON_UNESCAPED_SLASHES));
+        fclose($fh);
+        chown($job, (int)$pw['uid']);
+        chmod($job, 0400);
+        [$rc, , $err] = Sys::run(['systemd-run', '--no-block', '--collect', "--unit=havoc-fetch-$acct-$id", '-p', 'RuntimeMaxSec=7500',
+            '-p', 'Nice=10', '-p', 'IOSchedulingClass=idle', '--', ...Sys::asUser($acct), '/usr/bin/php', '-d', 'memory_limit=128M',
+            dirname(__DIR__) . '/fsworker', '--fetch', "$acct-$id"]);
+        if ($rc !== 0) {
+            @unlink($job);
+            throw new \RuntimeException('Download could not be started: ' . trim($err));
+        }
+        return ['id' => $id];
+    }
+
+    public function fs_fetch_list(array $a): array
+    {
+        $acct = Validator::account($a['account'] ?? '');
+        $active = $this->fetchActive($acct);
+        foreach (glob(self::FETCH_RUN . "/$acct-*.json") ?: [] as $f) {   // job files of finished downloads
+            if (preg_match('/-([a-f0-9]{12})\.json$/', $f, $m) && !in_array($m[1], $active, true) && time() - (int)filemtime($f) > 60) {
+                unlink($f);
+            }
+        }
+        return $this->fs_exec(['account' => $acct, 'domain' => $a['domain'] ?? '', 'op' => 'fetch_list', 'args' => ['active' => $active]]);
+    }
+
+    /** Stops a running download (or forgets a finished one) and removes its partial file. */
+    public function fs_fetch_cancel(array $a): array
+    {
+        $acct = Validator::account($a['account'] ?? '');
+        $id = (string)($a['id'] ?? '');
+        if (!preg_match('/^[a-f0-9]{12}$/', $id)) {
+            throw new \InvalidArgumentException('Bad download id');
+        }
+        if (in_array($id, $this->fetchActive($acct), true)) {
+            Sys::run(['systemctl', 'stop', "havoc-fetch-$acct-$id.service"], null, 30);
+        }
+        @unlink(self::FETCH_RUN . "/$acct-$id.json");
+        return $this->fs_exec(['account' => $acct, 'domain' => $a['domain'] ?? '', 'op' => 'fetch_clear', 'args' => ['id' => $id]]);
     }
 
     /**

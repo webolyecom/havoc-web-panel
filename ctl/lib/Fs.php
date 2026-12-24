@@ -106,6 +106,8 @@ final class Fs
             'extract'      => $this->extract((string)($a['path'] ?? ''), (string)($a['dest'] ?? ''), !empty($a['overwrite']), !empty($a['strip']), !empty($a['cleanup'])),
             'incoming_clean' => $this->incomingClean((int)($a['days'] ?? 7)),
             'fetch'        => $this->fetch((string)($a['url'] ?? ''), (string)($a['path'] ?? ''), !empty($a['overwrite'])),
+            'fetch_list'   => $this->fetchList(array_values(array_filter((array)($a['active'] ?? []), 'is_string'))),
+            'fetch_clear'  => $this->fetchClear((string)($a['id'] ?? '')),
             default    => throw new \InvalidArgumentException('Unknown operation'),
         };
     }

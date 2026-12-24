@@ -11,6 +11,17 @@ spl_autoload_register(static function (string $c): void {
         require __DIR__ . '/lib/' . substr($c, 10) . '.php';
     }
 });
+if (($argv[1] ?? '') === '--fetch') {
+    // background download started by havocctl fs.fetch_start (systemd-run); the job file is written by root, readable only by us
+    $id = (string)($argv[2] ?? '');
+    $job = preg_match('/^[a-z0-9_-]+-[a-f0-9]{12}$/', $id) ? json_decode((string)@file_get_contents("/run/havoc-fetch/$id.json"), true) : null;
+    if (!is_array($job) || !is_string($job['root'] ?? null)) {
+        fwrite(STDERR, "download job not found\n");
+        exit(1);
+    }
+    (new Havoc\Ctl\Fs($job['root']))->fetchJob((string)$job['id'], (string)$job['url'], (string)$job['path'], !empty($job['overwrite']));
+    exit(0);
+}
 try {
     $in = json_decode((string)stream_get_contents(STDIN), true, 8);
     if (!is_array($in) || !is_string($in['root'] ?? null)) {

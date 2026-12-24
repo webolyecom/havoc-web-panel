@@ -452,11 +452,23 @@ trait FsCode
     }
 
     /**
-     * Downloads an https:// URL into the site. Every address the host resolves to must be public (no access to the
-     * server's own or internal services); the connection is pinned to the checked address, and each redirect is
-     * checked the same way.
+     * Claude connector: downloads an https:// URL into the site and waits for it (max 1 GB, 15 minutes).
      */
     private function fetch(string $url, string $rel, bool $overwrite): array
+    {
+        [$abs, $rel] = $this->fetchTarget($rel, $overwrite);
+        $tmp = dirname($abs) . '/.' . basename($abs) . '.havoc-dl-' . bin2hex(random_bytes(4));
+        try {
+            $this->downloadUrl($url, $tmp, false, self::FETCH_MAX, 900);
+            return $this->fetchPlace($tmp, $abs, $rel);
+        } finally {
+            @unlink($tmp);
+            @unlink($tmp . '.h');
+        }
+    }
+
+    /** Checks the target of a download (folders are created); returns [absolute path, clean relative path]. */
+    private function fetchTarget(string $rel, bool $overwrite): array
     {
         $rel = $this->clean($rel);
         if ($rel === '') {
@@ -468,60 +480,270 @@ trait FsCode
         if (is_dir($abs)) {
             throw new \RuntimeException("$rel is a folder");
         }
-        if (file_exists($abs) && !$overwrite) {
-            throw new \RuntimeException("$rel already exists; set overwrite to true to replace it (the previous version is kept)");
+        if ((file_exists($abs) || is_link($abs)) && !$overwrite) {
+            throw new \RuntimeException("$rel already exists; turn on overwrite to replace it (the previous version is kept)");
         }
-        $tmp = dirname($abs) . '/.' . basename($abs) . '.havoc-dl-' . bin2hex(random_bytes(4));
-        try {
-            for ($hop = 0; $hop <= 3; $hop++) {
-                $u = parse_url($url);
-                if (($u['scheme'] ?? '') !== 'https' || empty($u['host']) || isset($u['user']) || (isset($u['port']) && $u['port'] !== 443)) {
-                    throw new \InvalidArgumentException('Only https:// addresses on port 443 are allowed');
+        return [$abs, $rel];
+    }
+
+    private function fetchPlace(string $tmp, string $abs, string $rel): array
+    {
+        $v = is_file($abs) ? $this->keep($abs) : null;
+        if (is_link($abs)) {
+            unlink($abs);
+        }
+        chmod($tmp, 0644);
+        rename($tmp, $abs);
+        return ['path' => $rel, 'bytes' => filesize($abs), 'sha256' => hash_file('sha256', $abs)] + ($v ? ['previous_version' => $v] : []);
+    }
+
+    /** [scheme, host, port] of an address that may be downloaded from. */
+    private static function fetchUrl(string $url, bool $httpToo): array
+    {
+        $u = strlen($url) <= 4000 ? parse_url($url) : false;
+        $scheme = strtolower((string)($u['scheme'] ?? ''));
+        $port = (int)($u['port'] ?? ($scheme === 'http' ? 80 : 443));
+        if (is_array($u) && (isset($u['user']) || isset($u['pass']))) {
+            throw new \InvalidArgumentException('Addresses with a user name or password are not allowed');
+        }
+        $ok = is_array($u) && !empty($u['host'])
+            && ($httpToo ? in_array($scheme, ['http', 'https'], true) : ($scheme === 'https' && $port === 443));
+        if (!$ok) {
+            throw new \InvalidArgumentException($httpToo ? 'Only http:// and https:// addresses are allowed' : 'Only https:// addresses on port 443 are allowed');
+        }
+        return [$scheme, strtolower(trim((string)$u['host'], '[]')), $port];
+    }
+
+    /** The address to connect to: every address the host resolves to must be public (not the server itself or an internal network). */
+    private static function publicIp(string $host): string
+    {
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            $ips = [$host];
+        } else {
+            $ips = gethostbynamel($host) ?: [];
+            if (!$ips) {
+                foreach (@dns_get_record($host, DNS_AAAA) ?: [] as $r) {
+                    $ips[] = (string)($r['ipv6'] ?? '');
                 }
-                $host = strtolower($u['host']);
-                $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
-                if (!$ips) {
-                    throw new \RuntimeException("Cannot resolve $host");
+            }
+            $ips = array_values(array_filter($ips));
+        }
+        if (!$ips) {
+            throw new \RuntimeException("Cannot resolve $host");
+        }
+        foreach ($ips as $ip) {
+            $cgnat = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && (ip2long($ip) & 0xFFC00000) === (ip2long('100.64.0.0') & 0xFFC00000);
+            if ($cgnat || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                throw new \RuntimeException("$host points to a private or internal address; refused");
+            }
+        }
+        return $ips[0];
+    }
+
+    /** Absolute address of a redirect target. */
+    private static function redirectUrl(string $base, string $loc): string
+    {
+        if (preg_match('#^https?://#i', $loc)) {
+            return $loc;
+        }
+        $b = parse_url($base);
+        if (str_starts_with($loc, '//')) {
+            return $b['scheme'] . ':' . $loc;
+        }
+        $origin = $b['scheme'] . '://' . (str_contains($b['host'], ':') ? '[' . $b['host'] . ']' : $b['host']) . (isset($b['port']) ? ':' . $b['port'] : '');
+        if (str_starts_with($loc, '/')) {
+            return $origin . $loc;
+        }
+        $dir = preg_replace('#/[^/]*$#', '/', (string)($b['path'] ?? '/')) ?: '/';
+        return $origin . $dir . $loc;
+    }
+
+    /**
+     * Downloads $url into $tmp. Each hop (redirects included) is checked with publicIp() and the connection is pinned
+     * to the checked address, so a host cannot point the download at the server's own or internal services.
+     * $tick(bytes, total) is called about once a second while the download runs (total 0 = unknown).
+     */
+    private function downloadUrl(string $url, string $tmp, bool $httpToo, int $max, int $maxTime, ?callable $tick = null): void
+    {
+        $hdr = $tmp . '.h';
+        for ($hop = 0; $hop <= 5; $hop++) {
+            [$scheme, $host, $port] = self::fetchUrl($url, $httpToo);
+            $ip = self::publicIp($host);
+            @unlink($tmp);
+            @unlink($hdr);
+            $p = proc_open(['curl', '-sS', '--proto', $httpToo ? '=http,https' : '=https', '--max-redirs', '0',
+                '--resolve', "$host:$port:" . (str_contains($ip, ':') ? "[$ip]" : $ip), '--max-filesize', (string)$max,
+                '--connect-timeout', '20', '--max-time', (string)$maxTime, '-A', 'HavocPanel', '-D', $hdr, '-o', $tmp, '-w', '%{http_code}', $url],
+                [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            if (!is_resource($p)) {
+                throw new \RuntimeException('Download could not be started');
+            }
+            if ($tick) {
+                stream_set_blocking($pipes[1], false);
+                stream_set_blocking($pipes[2], false);
+                $out = $err = '';
+                while (($st = proc_get_status($p))['running']) {
+                    $out .= (string)stream_get_contents($pipes[1]);
+                    $err .= (string)stream_get_contents($pipes[2]);
+                    clearstatcache(true, $tmp);
+                    $len = preg_match_all('/^content-length:\s*(\d+)/mi', (string)@file_get_contents($hdr, false, null, 0, 65536), $m) ? (int)end($m[1]) : 0;
+                    $tick(is_file($tmp) ? (int)filesize($tmp) : 0, $len);
+                    usleep(800000);
                 }
-                foreach ($ips as $ip) {
-                    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                        throw new \RuntimeException("$host points to a private address; refused");
-                    }
-                }
-                $hdr = $tmp . '.h';
-                $p = proc_open(['curl', '-sS', '--proto', '=https', '--max-redirs', '0', '--resolve', "$host:443:{$ips[0]}", '--max-filesize', (string)self::FETCH_MAX,
-                    '--connect-timeout', '20', '--max-time', '900', '-D', $hdr, '-o', $tmp, '-w', '%{http_code}', $url],
-                    [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-                $code = (int)stream_get_contents($pipes[1]);
-                $err = trim((string)stream_get_contents($pipes[2]));
+                $out .= (string)stream_get_contents($pipes[1]);
+                $err .= (string)stream_get_contents($pipes[2]);
+                fclose($pipes[1]);
+                fclose($pipes[2]);
+                proc_close($p);
+                $rc = (int)$st['exitcode'];
+            } else {
+                $out = (string)stream_get_contents($pipes[1]);
+                $err = (string)stream_get_contents($pipes[2]);
                 fclose($pipes[1]);
                 fclose($pipes[2]);
                 $rc = proc_close($p);
-                $headers = (string)@file_get_contents($hdr);
-                @unlink($hdr);
-                if ($rc !== 0) {
-                    throw new \RuntimeException('Download failed: ' . ($err ?: "curl exit $rc"));
-                }
-                if ($code >= 300 && $code < 400 && preg_match('/^location:\s*(\S+)/mi', $headers, $m)) {
-                    $next = trim($m[1]);
-                    $url = str_starts_with($next, 'https://') ? $next : ($next[0] === '/' ? "https://$host$next" : '');
-                    if ($url === '') {
-                        throw new \RuntimeException('Unsupported redirect');
-                    }
-                    continue;
-                }
-                if ($code !== 200) {
-                    throw new \RuntimeException("The server answered HTTP $code");
-                }
-                $existed = is_file($abs);
-                $v = $existed ? $this->keep($abs) : null;
-                chmod($tmp, 0644);
-                rename($tmp, $abs);
-                return ['path' => $rel, 'bytes' => filesize($abs), 'sha256' => hash_file('sha256', $abs)] + ($v ? ['previous_version' => $v] : []);
             }
-            throw new \RuntimeException('Too many redirects');
-        } finally {
-            @unlink($tmp);
+            $code = (int)$out;
+            $headers = (string)@file_get_contents($hdr, false, null, 0, 65536);
+            @unlink($hdr);
+            if ($rc === 63) {
+                throw new \RuntimeException('File too large (max ' . intdiv($max, 1024 ** 2) . ' MB)');
+            }
+            if ($rc !== 0) {
+                throw new \RuntimeException('Download failed: ' . (trim($err) ?: "curl exit $rc"));
+            }
+            if ($code >= 300 && $code < 400 && preg_match('/^location:\s*(\S+)/mi', $headers, $m)) {
+                $url = self::redirectUrl($url, trim($m[1]));
+                continue;
+            }
+            if ($code !== 200) {
+                throw new \RuntimeException("The server answered HTTP $code");
+            }
+            return;
         }
+        throw new \RuntimeException('Too many redirects');
+    }
+
+    // ---- background downloads (file manager) ---------------------------------------------------------------
+
+    /** Status files of background downloads, next to the document root (never served by the web server). */
+    private function fetchDir(bool $create): ?string
+    {
+        $d = dirname($this->root) . '/.havoc-fetch';
+        if (is_link($d)) {
+            throw new \RuntimeException('Download status folder is a link');
+        }
+        if (!is_dir($d)) {
+            if (!$create) {
+                return null;
+            }
+            mkdir($d, 0700);
+        }
+        return $d;
+    }
+
+    private function fetchSave(array $st): void
+    {
+        $f = $this->fetchDir(true) . '/' . $st['id'] . '.json';
+        file_put_contents("$f.tmp", json_encode($st, JSON_UNESCAPED_SLASHES));
+        rename("$f.tmp", $f);
+    }
+
+    /** What the panel shows of a download address: no credentials, no query string (it may hold a token). */
+    private static function fetchShownUrl(string $url): string
+    {
+        $u = parse_url($url) ?: [];
+        return (string)($u['scheme'] ?? '') . '://' . (string)($u['host'] ?? '') . (isset($u['port']) ? ':' . $u['port'] : '') . (string)($u['path'] ?? '');
+    }
+
+    /** Runs one background download (fsworker --fetch); progress and result go to its status file. */
+    public function fetchJob(string $id, string $url, string $rel, bool $overwrite): void
+    {
+        if (!preg_match('/^[a-f0-9]{12}$/', $id)) {
+            throw new \InvalidArgumentException('Bad download id');
+        }
+        $st = ['id' => $id, 'url' => self::fetchShownUrl($url), 'path' => $this->clean($rel), 'state' => 'running',
+            'bytes' => 0, 'total' => 0, 'started' => time(), 'finished' => 0, 'error' => ''];
+        $this->fetchSave($st);
+        $tmp = null;
+        try {
+            [$abs, $st['path']] = $this->fetchTarget($rel, $overwrite);
+            $tmp = dirname($abs) . '/.' . basename($abs) . '.havoc-dl-' . $id;
+            $this->downloadUrl($url, $tmp, true, self::MAX_UPLOAD, 7200, function (int $bytes, int $total) use (&$st): void {
+                $st['bytes'] = $bytes;
+                $st['total'] = $total;
+                $this->fetchSave($st);
+            });
+            $r = $this->fetchPlace($tmp, $abs, $st['path']);
+            $st['bytes'] = $st['total'] = (int)$r['bytes'];
+            $st['state'] = 'done';
+        } catch (\Throwable $e) {
+            $st['state'] = 'failed';
+            $st['error'] = $e->getMessage();
+        } finally {
+            if ($tmp !== null) {
+                @unlink($tmp);
+                @unlink($tmp . '.h');
+            }
+        }
+        $st['finished'] = time();
+        $this->fetchSave($st);
+    }
+
+    /** Background downloads of this site. A "running" one whose job is gone ($active: ids still running) was interrupted. */
+    private function fetchList(array $active): array
+    {
+        $dir = $this->fetchDir(false);
+        $out = [];
+        foreach ($dir ? (glob("$dir/*.json") ?: []) : [] as $f) {
+            $st = is_link($f) ? null : json_decode((string)file_get_contents($f), true);
+            if (!is_array($st) || !preg_match('/^[a-f0-9]{12}$/', (string)($st['id'] ?? '')) || basename($f) !== $st['id'] . '.json') {
+                @unlink($f);
+                continue;
+            }
+            if ($st['state'] === 'running' && !in_array($st['id'], $active, true)) {
+                $this->fetchLeftovers($st);
+                $st['state'] = 'failed';
+                $st['error'] = 'Interrupted';
+                $st['finished'] = time();
+                $this->fetchSave($st);
+            }
+            if ($st['state'] !== 'running' && time() - (int)$st['finished'] > 86400) {
+                unlink($f);
+                continue;
+            }
+            $out[] = $st;
+        }
+        usort($out, fn($a, $b) => $b['started'] <=> $a['started']);
+        return ['jobs' => $out];
+    }
+
+    private function fetchLeftovers(array $st): void
+    {
+        try {
+            $abs = $this->path((string)$st['path'], false);
+            foreach (['', '.h'] as $sfx) {
+                $t = dirname($abs) . '/.' . basename($abs) . '.havoc-dl-' . $st['id'] . $sfx;
+                if (is_file($t) || is_link($t)) {
+                    unlink($t);
+                }
+            }
+        } catch (\Throwable) {
+        }
+    }
+
+    /** Forgets a download (after it finished, or after its job was stopped) and removes a partial file. */
+    private function fetchClear(string $id): array
+    {
+        $dir = $this->fetchDir(false);
+        $f = $dir && preg_match('/^[a-f0-9]{12}$/', $id) ? "$dir/$id.json" : null;
+        if ($f && is_file($f) && !is_link($f)) {
+            $st = json_decode((string)file_get_contents($f), true);
+            if (is_array($st)) {
+                $this->fetchLeftovers($st);
+            }
+            unlink($f);
+        }
+        return [];
     }
 }
